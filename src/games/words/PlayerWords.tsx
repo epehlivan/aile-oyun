@@ -1,33 +1,15 @@
+import { Send } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Delete, Send } from 'lucide-react';
 import type { PlayerController } from '../../lib/player';
 import { formatScore, load, save, uid } from '../../lib/utils';
 import { sound } from '../../lib/sound';
 import { Leaderboard } from '../../components/ui';
 import type { GameState } from '../types';
-import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
-import { markLabels, WordBar, WordTimer } from './HostWords';
-import { animatedMark, LingoReveal, LingoSpellingButton, useLingoAudioLifecycle, useLingoGuessAnimation } from './LingoReveal';
-import { primeLingoSpeech } from './lingoAudio';
-import type { TileMark } from './types';
-import { EliminationBanner, LingoSpectator } from './Elimination';
+import { WordBar, WordTimer } from './HostWords';
+import { useLingoAudioLifecycle } from './LingoReveal';
+import { PlayerLingo } from './PlayerLingo';
+import { LingoSpectator } from './Elimination';
 import { usePassaVoice } from './usePassaVoice';
-
-interface LocalLingo {
-  suffix: string;
-  guesses: string[];
-  attempt?: number;
-}
-
-const keyboard = [
-  Array.from('ERTYUIOPĞÜ'),
-  Array.from('ASDFGHJKLŞİ'),
-  Array.from('ZCVBNMÖÇ'),
-];
-
-function clean(text: string): string {
-  return Array.from(turkishUpper(text)).filter(ch => TURKISH_ALPHABET.includes(ch)).join('');
-}
 
 export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
   useLingoAudioLifecycle(s);
@@ -37,6 +19,9 @@ export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
   if (w.elimination && (w.elimination.eliminatedIds.includes(id) || !w.elimination.contestants.includes(id))) {
     return <LingoSpectator c={c} s={s} />;
   }
+  if (w.kind === 'lingo') {
+    return <PlayerLingo c={c} s={s} />;
+  }
   if (!s.participants.includes(id) && w.stage === 'playing') {
     return <div className="player-center glass inset-message">
       <div className="big-status-emoji">🎟️</div>
@@ -44,9 +29,7 @@ export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
       <p>Bir sonraki turda sen de oynayabileceksin.</p>
     </div>;
   }
-  return w.kind === 'lingo'
-    ? <PlayerLingo key={s.roundId} c={c} s={s} />
-    : <PlayerPassa key={s.roundId} c={c} s={s} />;
+  return <PlayerPassa key={s.roundId} c={c} s={s} />;
 }
 
 function usePending(c: PlayerController, s: GameState) {
@@ -70,209 +53,6 @@ function usePending(c: PlayerController, s: GameState) {
     return true;
   };
   return { waiting, send };
-}
-
-function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
-  const w = s.words!;
-  const id = c.session.player.playerId;
-  const progress = w.lingo[id];
-  const key = 'aile-oyun:lingo:' + s.code + ':' + id + ':' + s.roundId;
-  const [local, setLocal] = useState<LocalLingo>(() => {
-    const saved = load<LocalLingo>(key) ?? { suffix: '', guesses: [] };
-    if (saved.attempt !== undefined && saved.attempt !== (progress?.guesses.length ?? 0)) {
-      return { ...saved, suffix: '', attempt: progress?.guesses.length ?? 0 };
-    }
-    return saved;
-  });
-  const localRef = useRef(local);
-  const [error, setError] = useState('');
-  const { waiting, send } = usePending(c, s);
-  const guesses = progress?.guesses ?? [];
-  const active = w.stage === 'playing' && progress?.status === 'playing';
-  const first = w.first;
-  const animation = useLingoGuessAnimation(s, { playerId: id, localGuesses: () => localRef.current.guesses });
-
-  const update = (next: LocalLingo) => {
-    localRef.current = next;
-    setLocal(next);
-    save(key, next);
-  };
-
-  // Clear the draft once the host has accepted the submitted guess.
-  const count = guesses.length;
-  const previousCount = useRef(count);
-  useEffect(() => {
-    if (count !== previousCount.current) {
-      previousCount.current = count;
-      update({ ...localRef.current, suffix: '' });
-      setError('');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
-
-  const setSuffix = (suffix: string) => {
-    if (!active || waiting) return;
-    update({ ...localRef.current, suffix: Array.from(suffix).slice(0, 4).join(''), attempt: count });
-    setError('');
-  };
-
-  const addLetter = (letter: string) => {
-    const current = localRef.current.suffix;
-    if (Array.from(current).length < 4) {
-      sound.play('click');
-      setSuffix(current + letter);
-    }
-  };
-
-  const removeLetter = () => {
-    setSuffix(Array.from(localRef.current.suffix).slice(0, -1).join(''));
-  };
-
-  const submit = () => {
-    if (!active || waiting) return;
-    const word = first + localRef.current.suffix;
-    if (Array.from(word).length !== 5) {
-      setError('Tahminini göndermek için 5 harfi tamamla.');
-      return;
-    }
-    if (localRef.current.guesses.slice(0, count).includes(word)) {
-      setError('Bu kelimeyi zaten denedin. Başka bir kelime yaz!');
-      return;
-    }
-    const nextGuesses = localRef.current.guesses.slice(0, count);
-    nextGuesses[count] = word;
-    update({ ...localRef.current, guesses: nextGuesses });
-    primeLingoSpeech();
-    if (!send('lingo_guess', { text: word, attempt: count })) {
-      setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
-    }
-  };
-
-  const handlers = useRef({ addLetter, removeLetter, submit });
-  handlers.current = { addLetter, removeLetter, submit };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (e.key === 'Enter') {
-        if (target?.tagName === 'BUTTON') return;
-        e.preventDefault();
-        handlers.current.submit();
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        handlers.current.removeLetter();
-      } else {
-        const letter = clean(e.key);
-        if (Array.from(e.key).length === 1 && letter) handlers.current.addLetter(letter);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const keyboardMarks: Record<string, TileMark> = { [first]: 'green' };
-  const priority: Record<TileMark, number> = { gray: 1, yellow: 2, green: 3 };
-  guesses.forEach((g, row) => {
-    const word = Array.from(local.guesses[row] ?? '');
-    g.marks.forEach((mark, col) => {
-      const ch = word[col];
-      if (!ch) return;
-      const old = keyboardMarks[ch];
-      if (!old || priority[mark] > priority[old]) keyboardMarks[ch] = mark;
-    });
-  });
-
-  const onInput = (raw: string) => {
-    const value = clean(raw);
-    if (!value) {
-      setSuffix('');
-      return;
-    }
-    if (value.startsWith(first)) {
-      setSuffix(Array.from(value).slice(1).join(''));
-    } else {
-      // Allow typing only the remaining letters after clearing the field.
-      setSuffix(value);
-    }
-  };
-
-  if (w.stage === 'result') {
-    return <section className="wg-player wg-lingo animate-in">
-      {w.elimination && <EliminationBanner s={s} compact />}
-      <div className="wg-player-result glass">
-        <span className="wg-kicker">{w.elimination ? (w.elimination.championId === id ? '🏆 ŞAMPİYON SENSİN!' : '✅ SONRAKİ ETABA GEÇTİN') + ' · ' : 'TUR ÖZETİ · '}{w.round} / {w.total}</span>
-        <div className="wg-result-emoji">{progress?.status === 'solved' ? '🎉' : '💡'}</div>
-        <h1>{progress?.status === 'solved' ? 'Harika, bildin!' : 'Kelime ortaya çıktı!'}</h1>
-        <LingoReveal s={s} small />
-        <div className="wg-points">+{formatScore(progress?.points ?? 0)} <small>puan</small></div>
-        {progress?.status === 'solved' && <p className="muted">{progress.base} temel puan + {progress.bonus} hız bonusu</p>}
-      </div>
-      <div className="glass wg-board"><h3>🏆 Puan durumu</h3><Leaderboard state={s} me={id} limit={5} /></div>
-    </section>;
-  }
-
-  return <section className="wg-player wg-lingo">
-    <div className="wg-player-top">
-      <div><span className="wg-kicker">{w.elimination ? 'LINGO · ELEME MODU' : 'LINGO'}</span><strong>{w.elimination ? 'Etap ' : 'Kelime '}{w.round} / {w.total}</strong></div>
-      <span className="pill">{Math.max(0, 5 - count)} hak</span>
-      <WordTimer s={s} offset={c.offset} compact />
-    </div>
-    <WordBar s={s} offset={c.offset} />
-
-    <div className="lg-grid" aria-label="Lingo tahmin tablosu">
-      {Array.from({ length: 5 }, (_, row) => {
-        const guess = guesses[row];
-        const current = row === count && active;
-        const letters = guess ? Array.from(local.guesses[row] ?? '') : current ? Array.from(first + local.suffix) : [];
-        return <div className={'lg-row ' + (current ? 'current' : '')} key={row} data-row={row}>
-          {Array.from({ length: 5 }, (_, col) => {
-            const { mark, className } = animatedMark(guess?.marks[col], animation, id, row, col);
-            const ch = letters[col] ?? '';
-            return <span key={col}
-              className={'lg-tile ' + (mark ?? (ch ? 'filled' : '')) + (current && col === 0 ? ' lg-fixed' : '') + className}
-              aria-label={mark ? (ch || 'Harf') + ': ' + markLabels[mark] : ch || 'Boş'}>
-              {ch}
-            </span>;
-          })}
-        </div>;
-      })}
-    </div>
-    <div className="lg-phone-spelling"><LingoSpellingButton /></div>
-
-    {active ? <>
-      <form className="lg-input-form" onSubmit={(e: FormEvent) => { e.preventDefault(); submit(); }}>
-        <input className="input lg-input" value={first + local.suffix}
-          onChange={e => onInput(e.target.value)}
-          aria-label="Lingo kelimesi" lang="tr" autoComplete="off" autoCorrect="off"
-          autoCapitalize="characters" spellCheck={false} enterKeyHint="send"
-          disabled={waiting} />
-        <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(local.suffix).length !== 4}>
-          <Send size={17} /> Gönder
-        </button>
-      </form>
-      <div className={'wg-feedback ' + (error ? 'error' : '')} aria-live="polite">
-        {error || (waiting ? 'Tahminin gönderiliyor…' : 'Telefonunun klavyesiyle yaz veya harflere dokun.')}
-      </div>
-      <div className="lg-keyboard" aria-label="Türkçe klavye">
-        {keyboard.map((row, i) => <div className="lg-key-row" key={i}>
-          {row.map(letter => <button type="button" key={letter}
-            className={'lg-key ' + (keyboardMarks[letter] ?? '')}
-            disabled={waiting} onClick={() => addLetter(letter)}
-            aria-label={letter}>{letter}</button>)}
-          {i === 2 && <button type="button" className="lg-key lg-delete" disabled={waiting}
-            onClick={removeLetter} aria-label="Son harfi sil"><Delete size={19} /></button>}
-        </div>)}
-      </div>
-    </> : <div className={'wg-player-result glass ' + (progress?.status === 'solved' ? 'success' : '')}>
-      <div className="wg-result-emoji">{progress?.status === 'solved' ? '🎉' : '💪'}</div>
-      <h2>{progress?.status === 'solved' ? count + '. denemede bildin!' : 'Deneme hakların bitti!'}</h2>
-      {progress?.status === 'solved' && <div className="wg-points">+{formatScore(progress.points)} <small>puan</small></div>}
-      <p className="muted">Diğer oyuncuların tamamlaması bekleniyor.</p>
-    </div>}
-  </section>;
 }
 
 function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {

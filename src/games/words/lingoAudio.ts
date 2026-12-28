@@ -13,8 +13,9 @@ const pronunciations: Record<string, string> = {
   T: 'Te', U: 'U', Ü: 'Ü', V: 'Ve', Y: 'Ye', Z: 'Ze',
 };
 
-const spellingKey = 'aile-oyun:lingo-spelling';
-let spelling = load<boolean>(spellingKey) !== false;
+const spellingKey = 'aile-oyun:lingo-spelling-v2';
+// Off by default so spoken letters never feed back into the player's microphone.
+let spelling = load<boolean>(spellingKey) === true;
 const listeners = new Set<() => void>();
 let generation = 0;
 let timers: number[] = [];

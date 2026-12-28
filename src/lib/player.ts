@@ -1,6 +1,7 @@
 import { RoomConnection, type ConnectionStatus } from './connection';
 import { load, save, uid } from './utils';
 import type { GameState, PlayerInfo } from '../games/types';
+import { applyLingoDraft } from '../games/words/engine';
 import { applySegment, validSegment } from '../games/party/common';
 
 export interface PlayerSession {
@@ -162,6 +163,17 @@ export class PlayerController {
       return;
     }
 
+    if (event === 'lingo_draft') {
+      if (this.state) {
+        const next = applyLingoDraft(this.state, payload);
+        if (next !== this.state) {
+          this.state = next;
+          this.emit();
+        }
+      }
+      return;
+    }
+
     if (event !== 'state_sync' || payload.code !== this.session.code) return;
 
     const next = payload as GameState & { hostId: string };
@@ -185,7 +197,17 @@ export class PlayerController {
       return;
     }
 
-    this.state = next;
+    // Preserve a newer live draft that arrived directly before this snapshot.
+    const oldTurn = this.state?.words?.turn;
+    const newTurn = next.words?.turn;
+    if (this.state && this.state.roundId === next.roundId && oldTurn && newTurn &&
+        this.state.words?.stage === 'playing' && next.words?.stage === 'playing' &&
+        oldTurn.playerId === newTurn.playerId && oldTurn.draftSeq > newTurn.draftSeq &&
+        this.state.words.lingo[oldTurn.playerId]?.guesses.length === next.words.lingo[newTurn.playerId]?.guesses.length) {
+      this.state = { ...next, words: { ...next.words, turn: { ...newTurn, draft: oldTurn.draft, draftSeq: oldTurn.draftSeq } } };
+    } else {
+      this.state = next;
+    }
     if (!this.tracked) this.track();
 
     if (this.pendingAnswer) {

@@ -47,12 +47,12 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
           { value: 'classic', label: 'Klasik Puan Modu', emoji: '🎯' },
         ]} />
       {mode === 'elimination' && online >= 2
-        ? <p className="setting-note lg-mode-note">Her etapta toplam puanı en düşük olan yarışmacıyla vedalaşırız. Elenenler izleyici olarak devam eder. Son kalan şampiyon olur! Toplam {online - 1} etap.</p>
+        ? <p className="setting-note lg-mode-note">Her etapta oyuncular sırayla kendi kelimelerini bulmaya çalışır; toplam puanı en düşük olan yarışmacıyla vedalaşırız. Elenenler izleyici olarak devam eder. Son kalan şampiyon olur! Toplam {online - 1} etap.</p>
         : <>
           {online === 1 && <p className="setting-note lg-mode-note">Tek başına oynuyorsun; eleme olmadan klasik modda pratik yapabilirsin. 😊</p>}
           {cfg.lingoMode === 'auto' && online < 3 && online !== 1 && <p className="setting-note lg-mode-note">3 veya daha fazla oyuncu katılınca Eleme Modu otomatik seçilir. İstersen 2 kişiyle de seçebilirsin.</p>}
           <Choices title="Tur Sayısı" value={cfg.lingoCount} onChange={lingoCount => set({ lingoCount })}
-            options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' kelime' }))} />
+            options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' etap' }))} />
         </>}
       <Choices title="Süre" value={cfg.lingoTime} onChange={lingoTime => set({ lingoTime })}
         options={([60, 90, 120] as const).map(n => ({ value: n, label: n + ' sn' }))} />
@@ -83,7 +83,7 @@ export function WordPlayerSettings({ s }: { s: GameState }) {
   const rows: [string, string][] = s.gameId === 'lingo'
     ? [
         ['Mod', elimination ? '🏆 Eleme Modu' : '🎯 Klasik Puan Modu'],
-        ['Tur sayısı', elimination ? (online - 1) + ' etap · son kalan kazanır' : cfg.lingoCount + ' kelime'],
+        ['Tur sayısı', elimination ? (online - 1) + ' etap · son kalan kazanır' : cfg.lingoCount + ' etap'],
         ['Süre', cfg.lingoTime + ' saniye'],
         ['Zorluk', lingoLevels.find(l => l.value === cfg.lingoLevel)?.label ?? ''],
       ]

@@ -1,6 +1,6 @@
 import { shuffle, uid } from '../../lib/utils';
 import { sound } from '../../lib/sound';
-import type { HostState, Player, Settings } from '../types';
+import type { GameState, HostState, Player, Settings } from '../types';
 import { rankOf, resetPlayer } from '../quiz/engine';
 import { normalize } from '../party/common';
 import { lingoWords, TURKISH_ALPHABET, turkishUpper } from './lingoWords';
@@ -107,13 +107,19 @@ export function startWords(s: S): S {
   const elimination = wantsElimination && players.length >= 2;
   let deck: string[];
   let ids: string[];
+  let lingoRounds = 0;
   if (s.gameId === 'lingo') {
     let pool = lingoWords;
     if (cfg.lingoLevel === 'cocuk') pool = lingoWords.filter(w => w.tag === 'cocuk');
     else if (cfg.lingoLevel === 'zor') pool = lingoWords.filter(w => w.tag === 'zor');
     else pool = lingoWords.filter(w => w.tag !== 'zor');
-    deck = preferFresh(pool, w => 'lingo-' + w.word, seen).slice(0, elimination ? players.length - 1 : cfg.lingoCount).map(w => w.word);
+    const rounds = elimination ? players.length - 1 : cfg.lingoCount;
+    const needed = elimination
+      ? (players.length * (players.length + 1)) / 2 - 1
+      : rounds * players.length;
+    deck = preferFresh(pool, w => 'lingo-' + w.word, seen).slice(0, needed).map(w => w.word);
     ids = deck.map(w => 'lingo-' + w);
+    lingoRounds = rounds;
   } else {
     const selected = WHEEL_LETTERS.map(letter => {
       const pool = passaClues.filter(c => c.letter === letter && (cfg.passaSet === 'mixed' || c.set === cfg.passaSet));
@@ -124,11 +130,11 @@ export function startWords(s: S): S {
   }
   const kind = s.gameId === 'lingo' ? 'lingo' : 'passaparola';
   const base: S = {
-    ...s, players, gameNumber: s.gameNumber + 1, index: 0, total: deck.length,
+    ...s, players, gameNumber: s.gameNumber + 1, index: 0, total: s.gameId === 'lingo' ? lingoRounds : deck.length,
     deck: [], answers: {}, answered: {}, question: null, reveal: null, participants: [],
     party: null, partySecret: null, seen: remember(s.seen, ids),
     words: {
-      ...emptyPublic(kind), total: deck.length,
+      ...emptyPublic(kind), total: s.gameId === 'lingo' ? lingoRounds : deck.length,
       ...(elimination ? eliminationFields({
         contestants: players.map(p => p.playerId), eliminatedIds: [], eliminationOrder: [],
         lastEliminatedId: null, championId: null, tieBreak: false,
@@ -158,21 +164,96 @@ function roundBase(s: S, index: number): S {
   };
 }
 
-function beginLingo(s: S, index: number): S {
-  const next = roundBase(s, index);
-  const word = s.wordsSecret!.deck[index];
+function drawLingoWord(s: S): { s: S; word: string } {
+  const sec = s.wordsSecret!;
+  const cursor = sec.cursor ?? 0;
+  if (cursor < sec.deck.length) {
+    return {
+      s: { ...s, wordsSecret: { ...sec, cursor: cursor + 1 } },
+      word: sec.deck[cursor],
+    };
+  }
+  const level = wordSettings(s.settings).lingoLevel;
+  const pool = lingoWords.filter(w => level === 'cocuk' ? w.tag === 'cocuk' : level === 'zor' ? w.tag === 'zor' : w.tag !== 'zor');
+  const seen = new Set(s.seen);
+  const word = preferFresh(pool, w => 'lingo-' + w.word, seen)[0].word;
+  return {
+    word,
+    s: {
+      ...s,
+      seen: remember(s.seen, ['lingo-' + word]),
+      wordsSecret: { ...sec, deck: [...sec.deck, word], cursor: cursor + 1 },
+    },
+  };
+}
+
+function beginLingoTurn(s: S, index: number): S {
+  const w = s.words!;
+  const turn = w.turn!;
+  let nextIndex = index;
+  while (nextIndex < turn.order.length) {
+    const id = turn.order[nextIndex];
+    if (s.players.some(p => p.playerId === id) && !w.elimination?.eliminatedIds.includes(id)) break;
+    nextIndex++;
+  }
+  if (nextIndex >= turn.order.length) return endLingo(s);
+  const drawn = drawLingoWord(s);
+  const id = turn.order[nextIndex];
   sound.play('go');
   return timer({
+    ...drawn.s,
+    roundId: uid(),
+    wordsSecret: { ...drawn.s.wordsSecret!, answer: drawn.word, accepted: [] },
+    words: {
+      ...w,
+      stage: 'playing',
+      answer: null,
+      first: Array.from(drawn.word)[0],
+      closeAt: 0,
+      lingo: { ...w.lingo, [id]: emptyLingo() },
+      turn: { ...turn, index: nextIndex, playerId: id, draft: '', draftSeq: 0, reason: null },
+    },
+  }, wordSettings(s.settings).lingoTime * 1000);
+}
+
+function beginLingo(s: S, index: number): S {
+  const next = roundBase(s, index);
+  return beginLingoTurn({
     ...next,
-    wordsSecret: { ...s.wordsSecret!, answer: word, accepted: [] },
     words: {
       ...emptyPublic('lingo'), round: index + 1, total: s.total,
       ...(s.words?.elimination ? eliminationFields({ ...s.words.elimination, lastEliminatedId: null, tieBreak: false }) : {}),
       ...(s.words?.soloPractice ? { soloPractice: true } : {}),
-      first: Array.from(word)[0],
       lingo: Object.fromEntries(next.participants.map(id => [id, emptyLingo()])),
+      turn: { order: [...next.participants], index: 0, playerId: next.participants[0] ?? '', draft: '', draftSeq: 0, reason: null },
     },
-  }, wordSettings(s.settings).lingoTime * 1000);
+  }, 0);
+}
+
+function endLingoTurn(s: S, reason: 'solved' | 'timeout' | 'exhausted' | 'skipped' | 'removed'): S {
+  const w = s.words!;
+  const turn = w.turn!;
+  if (w.stage !== 'playing') return s;
+  const id = turn.playerId;
+  const progress = w.lingo[id];
+  const lingo = { ...w.lingo };
+  if (progress) {
+    lingo[id] = {
+      ...progress,
+      status: progress.status === 'playing' ? 'exhausted' : progress.status,
+      elapsed: progress.status === 'solved' ? progress.elapsed : Math.max(0, Math.min(s.duration, Date.now() - s.startedAt)),
+      answer: s.wordsSecret!.answer,
+    };
+  }
+  const players = s.players.map(p => p.playerId === id && progress?.status !== 'solved' ? { ...p, streak: 0 } : p);
+  if (reason === 'timeout' || reason === 'exhausted') sound.play('wrong');
+  return timer({
+    ...s, players,
+    words: {
+      ...w, lingo, stage: 'turn', answer: s.wordsSecret!.answer, closeAt: 0,
+      turn: { ...turn, draft: '', reason },
+    },
+  }, 3000);
 }
 
 function beginLetter(s: S, index: number, pass: 1 | 2): S {
@@ -198,7 +279,7 @@ export function finishWords(s: S): S {
 
 function endLingo(s: S): S {
   const w = s.words!;
-  if (w.stage !== 'playing') return s;
+  if (w.stage !== 'playing' && w.stage !== 'turn') return s;
   const players = s.players.map(p =>
     s.participants.includes(p.playerId) && w.lingo[p.playerId]?.status !== 'solved'
       ? { ...p, streak: 0 } : p);
@@ -211,7 +292,7 @@ function endLingo(s: S): S {
     if (active.length > 1) {
       const time = (p: Player) => {
         const r = w.lingo[p.playerId];
-        return r?.status === 'solved' ? r.elapsed : s.duration;
+        return r?.status === 'solved' ? r.elapsed : w.turn ? wordSettings(s.settings).lingoTime * 1000 : s.duration;
       };
       const attempts = (p: Player) => w.lingo[p.playerId]?.guesses.length ?? 0;
       const ranked = [...active].sort((a, b) =>
@@ -272,6 +353,9 @@ function endLetter(s: S, hostPass = false): S {
 
 function nextWords(s: S): S {
   const w = s.words!;
+  if (w.kind === 'lingo' && w.stage === 'turn' && w.turn) {
+    return beginLingoTurn(s, w.turn.index + 1);
+  }
   if (w.stage !== 'result') return s;
   if (w.kind === 'lingo') {
     if (w.elimination) {
@@ -314,6 +398,8 @@ function checkCompletion(s: S, delay: number): S {
 
 export function wordsPresenceChanged(s: S): S {
   if (s.phase !== 'party' || !s.words || s.words.stage !== 'playing') return s;
+  // A spotlight turn keeps its own timer so a refreshing player can reconnect.
+  if (s.words.kind === 'lingo' && s.words.turn) return s;
   // Give a refreshing phone time to reconnect before closing the round.
   return checkCompletion(s, 4000);
 }
@@ -348,20 +434,23 @@ export function wordsMessage(s: S, event: string, payload: any): S {
     return s;
   }
   if (s.endsAt && now > s.endsAt) {
-    return w.kind === 'lingo' ? endLingo(s) : endLetter(s);
+    if (w.kind === 'lingo') return w.turn ? endLingoTurn(s, 'timeout') : endLingo(s);
+    return endLetter(s);
   }
   const elapsed = Math.max(0, Math.min(s.duration, now - s.startedAt));
   const processed = requestId ? [...w.processed, requestId].slice(-200) : w.processed;
 
   if (event === 'lingo_guess' && w.kind === 'lingo') {
+    if (w.turn && w.turn.playerId !== id) return s;
     const progress = w.lingo[id];
     if (!progress || progress.status !== 'playing' || typeof payload.text !== 'string') return s;
     const text = turkishUpper(payload.text.trim());
     const chars = Array.from(text);
     if (chars.length !== 5 || chars.some(c => !TURKISH_ALPHABET.includes(c)) || chars[0] !== w.first) return s;
     if (payload.attempt !== progress.guesses.length) return s;
+    if (progress.guesses.some(g => g.word === text)) return s;
     const marks = evaluateLingo(text, sec.answer);
-    const guesses = [...progress.guesses, { marks }];
+    const guesses = [...progress.guesses, { marks, word: text }];
     let updated: LingoProgress = { ...progress, guesses };
     let players = s.players;
     if (text === sec.answer) {
@@ -371,7 +460,19 @@ export function wordsMessage(s: S, event: string, payload: any): S {
     } else {
       if (guesses.length >= 5) updated.status = 'exhausted';
     }
-    // Leave time for the five tiles and the spoken letters to be revealed.
+    if (w.turn) {
+      const next: S = {
+        ...s, players,
+        words: {
+          ...w, processed, lingo: { ...w.lingo, [id]: updated },
+          turn: { ...w.turn, draft: '', draftSeq: 0 },
+        },
+      };
+      if (updated.status === 'solved') return endLingoTurn(next, 'solved');
+      if (updated.status === 'exhausted') return endLingoTurn(next, 'exhausted');
+      return next;
+    }
+    // Leave time for the five tiles to be revealed.
     return checkCompletion({
       ...s, players,
       words: { ...w, processed, lingo: { ...w.lingo, [id]: updated } },
@@ -417,8 +518,30 @@ export function wordsMessage(s: S, event: string, payload: any): S {
   return s;
 }
 
+export function applyLingoDraft(s: GameState, payload: any): GameState {
+  const w = s.words;
+  const turn = w?.turn;
+  if (s.phase !== 'party' || !w || w.kind !== 'lingo' || w.stage !== 'playing' || !turn || !payload) return s;
+  if (payload.roundId !== s.roundId || payload.playerId !== turn.playerId) return s;
+  const progress = w.lingo[turn.playerId];
+  if (!progress || progress.status !== 'playing' || payload.attempt !== progress.guesses.length) return s;
+  if (typeof payload.text !== 'string' || typeof payload.seq !== 'number' || !Number.isFinite(payload.seq)) return s;
+  if (payload.seq <= turn.draftSeq) return s;
+  const text = turkishUpper(payload.text);
+  const chars = Array.from(text);
+  if (chars.length > 5 || chars.some(c => !TURKISH_ALPHABET.includes(c))) return s;
+  if (chars.length && chars[0] !== w.first) return s;
+  if (text === turn.draft && turn.draftSeq === payload.seq) return s;
+  return { ...s, words: { ...w, turn: { ...turn, draft: text, draftSeq: payload.seq } } };
+}
+
 export function wordsPlayerRemoved(s: S, id: string): S {
   const w = s.words;
+  if (s.phase === 'party' && w?.kind === 'lingo' && w.turn && !w.elimination) {
+    if (w.turn.playerId !== id || w.stage === 'result') return s;
+    if (w.stage === 'playing') return endLingoTurn(s, 'removed');
+    return s;
+  }
   if (s.phase !== 'party' || !w?.elimination) return wordsPresenceChanged(s);
   const e = w.elimination;
   if (!e.contestants.includes(id) || e.eliminatedIds.includes(id)) return wordsPresenceChanged(s);
@@ -437,7 +560,7 @@ export function wordsPlayerRemoved(s: S, id: string): S {
     words: { ...w, lingo, ...eliminationFields(nextElimination) },
   };
   if (remaining.length <= 1) {
-    if (w.stage === 'playing') {
+    if (w.stage === 'playing' || w.stage === 'turn') {
       return timer({
         ...next,
         words: { ...next.words!, stage: 'result', answer: s.wordsSecret?.answer ?? null, closeAt: 0 },
@@ -445,6 +568,7 @@ export function wordsPlayerRemoved(s: S, id: string): S {
     }
     return next;
   }
+  if (w.turn && w.turn.playerId === id && w.stage === 'playing') return endLingoTurn(next, 'removed');
   return wordsPresenceChanged(next);
 }
 
@@ -453,13 +577,32 @@ export function wordsAction(s: S, action: string): S {
   if (s.phase !== 'party' || !w) return s;
   if (action === 'next') return nextWords(s);
   if (w.stage !== 'playing') return s;
-  if (action === 'skip') return w.kind === 'lingo' ? endLingo(s) : endLetter(s, true);
+  if (action === 'skip') {
+    if (w.kind === 'lingo') return w.turn ? endLingoTurn(s, 'skipped') : endLingo(s);
+    return endLetter(s, true);
+  }
   return s;
 }
 
 export function wordsTick(s: S, now: number): S {
   const w = s.words;
   if (s.phase !== 'party' || !w) return s;
+  if (w.kind === 'lingo') {
+    // Move a game saved by the previous simultaneous version into the spotlight flow.
+    if (!w.turn && w.stage === 'playing') {
+      const order = s.participants.filter(id => w.lingo[id]?.status === 'playing');
+      const migrated: S = {
+        ...s,
+        words: { ...w, turn: { order, index: 0, playerId: order[0] ?? '', draft: '', draftSeq: 0, reason: null } },
+      };
+      return beginLingoTurn(migrated, 0);
+    }
+    if (w.turn) {
+      if (!s.endsAt || now < s.endsAt) return s;
+      if (w.stage === 'playing') return endLingoTurn(s, 'timeout');
+      return nextWords(s);
+    }
+  }
   if (w.stage === 'result') return s.endsAt && now >= s.endsAt ? nextWords(s) : s;
   if ((w.closeAt && now >= w.closeAt) || (s.endsAt && now >= s.endsAt)) {
     if (w.closeAt && now >= w.closeAt && !allDone(s) && now < s.endsAt) {

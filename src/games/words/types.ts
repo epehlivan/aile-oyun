@@ -21,9 +21,20 @@ export const defaultWordSettings: WordSettings = {
 
 export interface LingoGuess {
   marks: TileMark[];
+  word?: string;
+}
+
+export interface LingoTurn {
+  order: string[];
+  index: number;
+  playerId: string;
+  draft: string;
+  draftSeq: number;
+  reason: 'solved' | 'timeout' | 'exhausted' | 'skipped' | 'removed' | null;
 }
 
 export interface LingoProgress {
+  answer?: string;
   guesses: LingoGuess[];
   status: 'playing' | 'solved' | 'exhausted';
   points: number;
@@ -50,12 +61,13 @@ export interface LingoElimination {
 }
 
 export interface WordPublic {
+  turn?: LingoTurn;
   elimination?: LingoElimination;
   eliminatedIds?: string[];
   eliminationOrder?: string[];
   soloPractice?: boolean;
   kind: 'lingo' | 'passaparola';
-  stage: 'playing' | 'result';
+  stage: 'playing' | 'turn' | 'result';
   round: number;
   total: number;
   answer: string | null;
@@ -71,6 +83,7 @@ export interface WordPublic {
 }
 
 export interface WordSecret {
+  cursor?: number;
   deck: string[];
   answer: string;
   accepted: string[];

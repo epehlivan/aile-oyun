@@ -1,5 +1,5 @@
 export const AVATARS = ['🦁', '🚀', '🦊', '🐼', '🦄', '🦖', '⚽', '🎨', '🌟', '🍕', '🐱', '🎮'];
-export const REACTIONS = ['👏', '😂', '🔥', '❤️', '🎉', '😮'];
+export const REACTIONS = ['👏', '😂', '🔥', '❤️', '🎉', '😮', '😱'];
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const PUBLIC_URL = 'https://epehlivan.github.io/aile-oyun/';
 

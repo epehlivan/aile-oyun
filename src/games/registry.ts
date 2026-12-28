@@ -113,14 +113,15 @@ export const games: GameDefinition[] = [
   {
     id: 'lingo',
     howToPlay: {
-      "summary": "İlk harfi verilen beş harfli gizli kelimeyi renkli ipuçlarıyla bul!",
+      "summary": "Lingo Türkiye gibi sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
       "steps": [
-        "İlk harf hazır gelir; kalan harfleri tamamlayıp beş harfli bir kelime gönder.",
-        "Yeşil harf doğru yerde, sarı harf kelimede var ama başka yerde, gri harf kelimede yok demektir.",
-        "Her kelime için 5 tahmin hakkın var. Az denemeyle ve hızlı bulursan daha çok puan alırsın.",
-        "Eleme Modu'nda her turun sonunda toplam puanı en düşük olan elenir ve izleyici olur; son kalan kazanır. Klasik Puan Modu'nda herkes tüm turları oynar."
+        "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
+        "Sıra sana gelince telefonunda 🎙️ Sesli Söyle / Hecele düğmesine bas. Kelimeyi söyle ve harf harf hecele: örn. \"KALEM, K - A - L - E - M\". Yalnızca kelimeyi söyleyebilir, yalnızca heceleyebilir veya klavyeyle yazabilirsin.",
+        "Söylediğin harfler herkesin gördüğü büyük tahtaya yazılır ve oyun tahminini değerlendirir. Yeşil: doğru yerde, sarı: kelimede var ama başka yerde, gri: kelimede yok. Renkli harf tablosu tüm harflerin durumunu gösterir.",
+        "Herkes oynayınca Etap Özeti gösterilir. Eleme Modu'nda toplam puanı en düşük olan elenir ve izleyici olarak emoji gönderebilir; son kalan kazanır.",
+        "Klasik Puan Modu'nda ve tek kişilik oyunda seçilen sayıda etap oynanır, ardından Final Podyumu gösterilir."
       ],
-      "tip": "İpucu: Harfler sırayla açılır ve Türkçe sesli okunur; sesi kapatabilirsin. Elenenler izleyip emoji gönderebilir. Tek başına oynarken eleme yapılmaz."
+      "tip": "Az denemeyle ve hızlı bulursan daha çok puan alırsın. Sürekli dinle açıkken mikrofon tahminlerin arasında açık kalır; yanlış duyulan harfleri Temizle ile silebilirsin."
     },
     title: 'Lingo',
     description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',

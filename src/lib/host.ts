@@ -7,7 +7,7 @@ import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
 import { isPartyGame } from '../games/party/common';
 import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
 import { isWordGame } from '../games/words/types';
-import { startWords, wordsAction, wordsMessage, wordsPlayerRemoved, wordsPresenceChanged, wordsTick } from '../games/words/engine';
+import { applyLingoDraft, startWords, wordsAction, wordsMessage, wordsPlayerRemoved, wordsPresenceChanged, wordsTick } from '../games/words/engine';
 
 export const MAX_PLAYERS = 16;
 export interface FloatingReaction {
@@ -193,6 +193,17 @@ export class HostController {
         } else {
           this.commit(next);
         }
+      }
+      return;
+    }
+
+    if (event === 'lingo_draft' && s.gameId === 'lingo') {
+      const next = applyLingoDraft(s, payload) as HostState;
+      if (next !== s) {
+        // Other phones receive the player's broadcast directly.
+        this.state = { ...next, seq: this.state.seq + 1, sentAt: Date.now() };
+        this.persistDrawing();
+        this.emit();
       }
       return;
     }
