@@ -172,7 +172,7 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
 
   return <section className="wg-player wg-passa animate-in">
     <div className="wg-player-top">
-      <div><span className="wg-kicker">PASSAPAROLA</span><strong>{w.pass}. tur · 26 harf</strong></div>
+      <div><span className="wg-kicker">HARF ÇEMBERİ</span><strong>{w.pass}. tur · 26 harf</strong></div>
       {w.stage === 'playing' && <WordTimer s={s} offset={c.offset} compact />}
     </div>
     {w.stage === 'playing' && <WordBar s={s} offset={c.offset} />}
@@ -195,7 +195,7 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
     </div> : active ? <div className="pp-phone-answer-area">
       <form onSubmit={submit}>
         <input ref={input} className="input pp-input" value={text} onChange={e => change(e.target.value)}
-          placeholder={w.first + ' ile başlayan cevabın…'} aria-label="Passaparola cevabı"
+          placeholder={w.first + ' ile başlayan cevabın…'} aria-label="Harf Çemberi cevabı"
           lang="tr" maxLength={80} autoComplete="off" autoCorrect="off" autoCapitalize="characters"
           spellCheck={false} enterKeyHint="send" />
         {voiceControl}

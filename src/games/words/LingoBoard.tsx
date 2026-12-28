@@ -90,7 +90,7 @@ export function LingoBoard({ s, draft, animation, size = 'phone' }: {
   const id = w.turn?.playerId ?? '';
   const guesses = w.lingo[id]?.guesses ?? [];
   const live = draft ?? w.turn?.draft ?? '';
-  return <div className={'lt-board lt-board-' + size} aria-label="Lingo tahmin tablosu" data-testid="lingo-board">
+  return <div className={'lt-board lt-board-' + size} aria-label="Kelime Avı tahmin tablosu" data-testid="lingo-board">
     {Array.from({ length: 5 }, (_, row) => {
       const guess = guesses[row];
       const current = row === guesses.length && w.stage === 'playing';

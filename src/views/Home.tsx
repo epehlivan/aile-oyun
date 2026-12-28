@@ -64,7 +64,7 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
                 {g.available ? <><i /> Oynamaya hazır</> : <><Clock3 size={13} /> Yakında</>}
               </span>
               {g.id === 'lingo'
-                ? <span className="game-word-art" aria-hidden="true">{['L','I','N','G','O'].map((ch, j) => <span key={j}>{ch}</span>)}</span>
+                ? <span className="game-word-art" aria-hidden="true">{['K','E','L','İ','M','E'].map((ch, j) => <span key={j}>{ch}</span>)}</span>
                 : g.id === 'passaparola'
                   ? <span className="game-wheel-art" aria-hidden="true"><strong>A</strong><span>B</span><span>C</span><span>D</span><span>E</span></span>
                   : <span className="game-emoji">{g.emoji}</span>}

@@ -69,7 +69,7 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
   return <section className="wg-host wg-lingo lt-host">
     <div className="lt-spotlight">
       <div className="lt-spotlight-person">
-        <span className="wg-kicker">LINGO · {e ? (remaining === 2 ? 'FİNAL ETABI' : 'ELEME MODU') : w.soloPractice ? 'TEK KİŞİLİK PRATİK' : 'KLASİK MOD'} · {w.round}. ETAP / {w.total}</span>
+        <span className="wg-kicker">KELİME AVI · {e ? (remaining === 2 ? 'FİNAL ETABI' : 'ELEME MODU') : w.soloPractice ? 'TEK KİŞİLİK PRATİK' : 'KLASİK MOD'} · {w.round}. ETAP / {w.total}</span>
         <h1 data-testid="lingo-spotlight">🎤 Sıra: <span className="lt-spotlight-avatar">{player?.avatar}</span> <span>{player?.name ?? 'Oyuncu'}</span></h1>
       </div>
       <div className="lt-spotlight-time">

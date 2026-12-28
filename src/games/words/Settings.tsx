@@ -45,7 +45,7 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
     {s.gameId === 'lingo' ? <>
       <Choices title="Mod" columns={2} value={mode} onChange={lingoMode => set({ lingoMode })}
         options={[
-          { value: 'elimination', label: 'Eleme Modu (Lingo Türkiye)', emoji: '🏆' },
+          { value: 'elimination', label: 'Eleme Modu', emoji: '🏆' },
           { value: 'classic', label: 'Klasik Puan Modu', emoji: '🎯' },
         ]} />
       {mode === 'elimination' && online >= 2

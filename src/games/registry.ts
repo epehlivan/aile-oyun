@@ -111,7 +111,7 @@ export const games: GameDefinition[] = [
   {
     id: 'lingo',
     howToPlay: {
-      "summary": "Lingo Türkiye gibi sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
+      "summary": "Sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
       "steps": [
         "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
         "Sıra sana gelince telefonunda 🎙️ Sesli Söyle / Hecele düğmesine bas. Kelimeyi söyle ve harf harf hecele: örn. \"KALEM, K - A - L - E - M\". Yalnızca kelimeyi söyleyebilir, yalnızca heceleyebilir veya klavyeyle yazabilirsin.",
@@ -121,7 +121,7 @@ export const games: GameDefinition[] = [
       ],
       "tip": "Az denemeyle ve hızlı bulursan daha çok puan alırsın. Sürekli dinle açıkken mikrofon tahminlerin arasında açık kalır; yanlış duyulan harfleri Temizle ile silebilirsin."
     },
-    title: 'Lingo',
+    title: 'Kelime Avı',
     description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',
     emoji: '🟩',
     decorations: ['🔤', '✨', '🏆'],
@@ -142,7 +142,7 @@ export const games: GameDefinition[] = [
       ],
       "tip": "Hızlı doğru cevap daha çok puan getirir. Sesli mod açıkken her yeni harfte mikrofon kendiliğinden dinler."
     },
-    title: 'Passaparola',
+    title: 'Harf Çemberi',
     description: 'A’dan Z’ye harf çemberini çevir. Bildiğini söyle, bilmediğine pas de!',
     emoji: '🎡',
     decorations: ['💬', '⭐', '⚡'],

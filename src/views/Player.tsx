@@ -126,7 +126,7 @@ function PlayerContent({ c, onLeave, onRetry }: {
     <main className="player-main">
       {s.phase === 'lobby' && <section className="player-lobby animate-in">
         <div className="waiting-avatar large"><Avatar player={me} size="xl" /><span className="ready-check"><Check size={20} strokeWidth={3} /></span></div>
-        <span className="kicker">{game.emoji} {game.id === 'lingo' ? 'LINGO' : game.title.toLocaleUpperCase('tr-TR')}</span>
+        <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Hazırsın!</h1>
         <p className="player-lead">Ev sahibi oyunu başlatınca başlayacak…</p>
         <div className="player-lobby-info glass">

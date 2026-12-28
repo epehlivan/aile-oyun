@@ -12,10 +12,10 @@ export function EliminationBanner({ s, compact = false }: { s: GameState; compac
   return <div className={'lg-elim-banner ' + (compact ? 'compact' : '')} role="status" aria-live="polite">
     <div className="lg-elim-door" aria-hidden="true">🚪</div>
     <div className="lg-elim-copy">
-      <span className="lg-elim-kicker">LINGO TÜRKİYE · {s.words!.round}. ETAP SONU</span>
+      <span className="lg-elim-kicker">KELİME AVI · {s.words!.round}. ETAP SONU</span>
       <h2>Bu turda elenen: <span className="lg-elim-person">{p ? <><span aria-hidden="true">{p.avatar}</span> {p.name}</> : 'Bir yarışmacı'}</span> — Harika yarıştın! 👏</h2>
       <p>{e.tieBreak ? 'Puan eşitliği; bulunan kelime sayısı, süre ve denemelere göre sonuçlandı. ' : ''}Şimdi izleyici olarak yarışmaya devam edebilirsin.</p>
-      {champion && <div className="lg-elim-champion">🏆 Lingo şampiyonu: {champion.avatar} {champion.name}!</div>}
+      {champion && <div className="lg-elim-champion">🏆 Kelime Avı şampiyonu: {champion.avatar} {champion.name}!</div>}
     </div>
   </div>;
 }

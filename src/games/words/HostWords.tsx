@@ -64,7 +64,7 @@ function HostPassa({ c, s }: { c: HostController; s: GameState }) {
     <div className="pp-heading">
       <div>
         <span className="wg-kicker">{setLabel} · {w.pass}. TUR</span>
-        <h1>PASSA<span>PAROLA</span></h1>
+        <h1>HARF <span>ÇEMBERİ</span></h1>
       </div>
       <div className="pp-counts">
         <span className="correct">{w.letters.filter(l => l === 'correct').length} doğru</span>
@@ -75,7 +75,7 @@ function HostPassa({ c, s }: { c: HostController; s: GameState }) {
 
     <div className="pp-layout">
       <div className="pp-stage">
-        <div className="pp-wheel" aria-label="Passaparola harf çemberi">
+        <div className="pp-wheel" aria-label="Harf Çemberi">
           <svg className="pp-rings" viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="44" className="pp-ring-outer" />
             <circle cx="50" cy="50" r="37.5" className="pp-ring-inner" />

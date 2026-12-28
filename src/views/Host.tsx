@@ -173,7 +173,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
   return <section className="lobby animate-in">
     <div className="lobby-heading">
       <div>
-        <span className="kicker">{game.emoji} {game.id === 'lingo' ? 'LINGO' : game.title.toLocaleUpperCase('tr-TR')}</span>
+        <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Ekip toplanıyor <span className="wave">👋</span></h1>
       </div>
       <span className="pill"><Clock3 size={16} /> {s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'

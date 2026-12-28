@@ -119,7 +119,7 @@ function WatchLingo({ c, s, spectator }: { c: PlayerController; s: GameState; sp
   return <section className={'wg-player wg-lingo lt-phone ' + (spectator ? 'lg-spectator' : '')}>
     <div className="lt-phone-head glass">
       <div>
-        <span className="wg-kicker">{spectator ? '👀 İZLEYİCİ MODU' : 'LINGO · ' + w.round + '. ETAP / ' + w.total}</span>
+        <span className="wg-kicker">{spectator ? '👀 İZLEYİCİ MODU' : 'KELİME AVI · ' + w.round + '. ETAP / ' + w.total}</span>
         <h2>🎤 Sıra: {player?.avatar} {player?.name ?? 'Oyuncu'}</h2>
         <p>{spectator
           ? (eliminated ? 'Bu oyunda elendin. Harfleri izleyebilir ve emoji gönderebilirsin.' : 'Yarışmayı izleyebilir ve emoji gönderebilirsin.')
@@ -325,7 +325,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     }
     const spelledFully = parsed.kind === 'spelling' ||
       (next.word !== null && Array.from(next.spelled).length === 5);
-    // Give the contestant a moment to spell the word after saying it, as on Lingo Türkiye.
+    // Give the contestant a moment to spell the word after saying it, as in the word game.
     scheduleAuto(spelledFully ? 650 : 2200);
   };
 
@@ -418,7 +418,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
   return <section className="wg-player wg-lingo lt-phone lt-active">
     <div className="lt-phone-head glass active">
       <div>
-        <span className="wg-kicker">LINGO · {w.round}. ETAP / {w.total}</span>
+        <span className="wg-kicker">KELİME AVI · {w.round}. ETAP / {w.total}</span>
         <h2>🎤 Sıra Sende!</h2>
       </div>
       <span className="pill">{Math.max(0, 5 - count)} hak</span>
@@ -457,7 +457,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     <form className="lg-input-form" onSubmit={(e: FormEvent) => { e.preventDefault(); submitWord(draftRef.current.text); }}>
       <input className="input lg-input" value={visible}
         onChange={e => onInput(e.target.value)}
-        aria-label="Lingo kelimesi" lang="tr" autoComplete="off" autoCorrect="off"
+        aria-label="Kelime Avı kelimesi" lang="tr" autoComplete="off" autoCorrect="off"
         autoCapitalize="characters" spellCheck={false} enterKeyHint="send"
         disabled={waiting} />
       <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(draft.text).length !== 5}>
