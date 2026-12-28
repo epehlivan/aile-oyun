@@ -1,0 +1,458 @@
+import { RoomConnection, type ConnectionStatus, type PresenceEntry } from './connection';
+import { AVATARS, REACTIONS, load, save, uid } from './utils';
+import { sound } from './sound';
+import { defaultSettings, type GameState, type HostState, type Player, type Settings } from '../games/types';
+import { getGame } from '../games/registry';
+import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
+
+export const MAX_PLAYERS = 16;
+export interface FloatingReaction {
+  id: string;
+  emoji: string;
+  name: string;
+  x: number;
+}
+
+export function hostKey(code: string) {
+  return 'aile-oyun:host:' + code;
+}
+
+interface SavedHost {
+  hostId: string;
+  state: HostState;
+}
+
+export function createHostState(code: string, gameId: string) {
+  const state: HostState = {
+    code, gameId, phase: 'lobby', settings: { ...defaultSettings },
+    players: [], gameNumber: 0, roundId: '', index: 0, total: 0,
+    question: null, startedAt: 0, endsAt: 0, duration: 0,
+    answered: {}, participants: [], reveal: null, previousRanks: {},
+    seq: 0, sentAt: Date.now(), deck: [], answers: {}, seen: [],
+  };
+  save(hostKey(code), { hostId: uid(), state }, 'session');
+}
+
+export function publicState(s: HostState): GameState {
+  const { deck: _deck, answers: _answers, seen: _seen, ...rest } = s;
+  void _deck; void _answers; void _seen;
+  return rest;
+}
+
+export class HostController {
+  state: HostState;
+  status: ConnectionStatus = 'connecting';
+  reactions: FloatingReaction[] = [];
+  conflict = false;
+  private hostId: string;
+  private conn: RoomConnection | null = null;
+  private listeners = new Set<() => void>();
+  private timer: number | undefined;
+  private lastHeartbeat = 0;
+  private lastSyncResponse = 0;
+  private syncTimer: number | undefined;
+  private reactionTimes = new Map<string, number>();
+  private presenceSeen = false;
+  private checkConflict = false;
+  private version = 0;
+  snapshotVersion = 0;
+
+  constructor(code: string) {
+    const saved = load<SavedHost>(hostKey(code), 'session');
+    if (!saved) throw new Error('Oda bulunamadı');
+    this.hostId = saved.hostId;
+    this.checkConflict = saved.state.seq === 0;
+    this.state = saved.state;
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => { this.listeners.delete(fn); };
+  };
+
+  getVersion = () => this.version;
+
+  private emit() {
+    this.version++;
+    this.listeners.forEach(fn => fn());
+  }
+
+  connect() {
+    const s = this.state;
+    this.conn = new RoomConnection(s.code, 'host:' + this.hostId,
+      { role: 'host', hostId: this.hostId }, {
+        onMessage: (event, payload) => this.receive(event, payload),
+        onPresence: entries => this.presence(entries),
+        onStatus: status => { this.status = status; this.emit(); },
+        onSubscribed: () => this.broadcast(),
+      });
+    this.timer = window.setInterval(() => this.tick(), 200);
+    window.addEventListener('online', this.resume);
+    document.addEventListener('visibilitychange', this.resume);
+  }
+
+  dispose() {
+    window.clearInterval(this.timer);
+    window.clearTimeout(this.syncTimer);
+    window.removeEventListener('online', this.resume);
+    document.removeEventListener('visibilitychange', this.resume);
+    this.conn?.close();
+    this.conn = null;
+  }
+
+  private resume = () => {
+    if (document.visibilityState === 'visible') {
+      this.tick();
+      this.broadcast();
+    }
+  };
+
+  private commit(next: HostState, sync = true) {
+    this.state = { ...next, seq: this.state.seq + 1, sentAt: Date.now() };
+    save(hostKey(this.state.code), { hostId: this.hostId, state: this.state }, 'session');
+    this.emit();
+    if (sync) this.broadcast();
+  }
+
+  private broadcast() {
+    this.lastHeartbeat = Date.now();
+    this.conn?.send('state_sync', { ...publicState(this.state), sentAt: Date.now(), hostId: this.hostId });
+  }
+
+  private presence(entries: PresenceEntry[]) {
+    if (this.state.phase === 'closed') return;
+    const otherHost = entries.some(e => e.role === 'host' && e.hostId && e.hostId !== this.hostId);
+    if (otherHost && this.checkConflict && !this.presenceSeen && this.state.players.length === 0 && this.state.gameNumber === 0) {
+      this.conflict = true;
+      this.emit();
+      return;
+    }
+    this.presenceSeen = true;
+    const online = new Set(entries.filter(e => e.role === 'player').map(e => e.playerId));
+    let changed = false;
+    const players = this.state.players.map(p => {
+      const isOnline = online.has(p.playerId);
+      if (p.online !== isOnline) changed = true;
+      return p.online === isOnline ? p : { ...p, online: isOnline };
+    });
+    if (changed) {
+      this.commit({ ...this.state, players });
+      this.checkAllAnswered();
+    }
+  }
+
+  private receive(event: string, payload: any) {
+    if (!payload || typeof payload !== 'object' || this.conflict) return;
+    const s = this.state;
+    if (s.phase === 'closed') {
+      if (event === 'request_state' || event === 'player_join') this.broadcast();
+      return;
+    }
+
+    switch (event) {
+      case 'player_join': {
+        const info = payload.player;
+        if (!info || typeof info.playerId !== 'string' || info.playerId.length > 100) return;
+        const name = typeof info.name === 'string' ? info.name.trim().replace(/\s+/g, ' ').slice(0, 16) : '';
+        if (!name) {
+          this.conn?.send('join_rejected', { playerId: info.playerId, reason: 'Lütfen bir takma ad yaz.' });
+          return;
+        }
+        const avatar = AVATARS.includes(info.avatar) ? info.avatar : AVATARS[0];
+        const existing = s.players.find(p => p.playerId === info.playerId);
+        if (existing) {
+          this.commit({
+            ...s,
+            players: s.players.map(p => p.playerId === existing.playerId
+              ? { ...p, online: true, ...(s.phase === 'lobby' ? { avatar } : {}) }
+              : p),
+          });
+          return;
+        }
+        let players = s.players;
+        if (s.phase === 'lobby') {
+          // Keep disconnected lobby players briefly so a refresh does not lose their place.
+          players = players.filter(p => p.online || Date.now() - p.joinedAt < 15000);
+        }
+        const duplicate = players.some(p => p.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+        if (duplicate) {
+          this.conn?.send('join_rejected', { playerId: info.playerId, reason: 'Bu takma ad kullanılıyor. Kendine başka bir ad seçer misin?' });
+          return;
+        }
+        if (players.length >= MAX_PLAYERS) {
+          this.conn?.send('join_rejected', { playerId: info.playerId, reason: 'Bu oda dolu. En fazla 16 oyuncu katılabilir.' });
+          return;
+        }
+        const player: Player = {
+          playerId: info.playerId, name, avatar, joinedAt: Date.now(),
+          score: 0, streak: 0, bestStreak: 0, correctCount: 0, correctTime: 0,
+          fastest: null, online: true,
+        };
+        sound.play('join');
+        this.commit({ ...s, players: [...players, player] });
+        break;
+      }
+      case 'request_state': {
+        const now = Date.now();
+        if (now - this.lastSyncResponse > 150) {
+          this.lastSyncResponse = now;
+          this.broadcast();
+        } else if (!this.syncTimer) {
+          this.syncTimer = window.setTimeout(() => {
+            this.syncTimer = undefined;
+            this.lastSyncResponse = Date.now();
+            this.broadcast();
+          }, 180);
+        }
+        break;
+      }
+      case 'player_answer': {
+        if (s.phase !== 'question' || payload.roundId !== s.roundId) return;
+        const id = payload.playerId;
+        const choice = payload.choice;
+        if (typeof id !== 'string' || !s.participants.includes(id)) return;
+        if (!Number.isInteger(choice) || choice < 0 || choice > 3 || s.answers[id]) return;
+        const elapsed = Date.now() - s.startedAt;
+        if (elapsed > s.duration + 500) {
+          this.reveal();
+          return;
+        }
+        const answer = { choice: choice as number, elapsed: Math.max(0, Math.min(s.duration, elapsed)) };
+        sound.play('lock');
+        this.commit({
+          ...s,
+          answers: { ...s.answers, [id]: answer },
+          answered: { ...s.answered, [id]: choice },
+        });
+        this.checkAllAnswered();
+        break;
+      }
+      case 'reaction': {
+        const p = s.players.find(x => x.playerId === payload.playerId);
+        if (!p || !REACTIONS.includes(payload.emoji)) return;
+        const now = Date.now();
+        if (now - (this.reactionTimes.get(p.playerId) ?? 0) < 600) return;
+        this.reactionTimes.set(p.playerId, now);
+        const reaction = { id: uid(), emoji: payload.emoji as string, name: p.name, x: 8 + Math.random() * 84 };
+        this.reactions = [...this.reactions.slice(-18), reaction];
+        this.emit();
+        window.setTimeout(() => {
+          this.reactions = this.reactions.filter(r => r.id !== reaction.id);
+          this.emit();
+        }, 2600);
+        break;
+      }
+      case 'player_leave': {
+        const id = payload.playerId;
+        if (typeof id !== 'string') return;
+        if (s.phase === 'lobby') {
+          this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
+        } else {
+          this.commit({ ...s, players: s.players.map(p => p.playerId === id ? { ...p, online: false } : p) });
+          this.checkAllAnswered();
+        }
+        break;
+      }
+    }
+  }
+
+  private engine() {
+    const engine = getGame(this.state.gameId).engine;
+    if (!engine) throw new Error('Bu oyun henüz hazır değil.');
+    return engine;
+  }
+
+  updateSettings(settings: Partial<Settings>) {
+    if (this.state.phase !== 'lobby') return;
+    this.commit({ ...this.state, settings: { ...this.state.settings, ...settings } });
+  }
+
+  removePlayer(id: string) {
+    const s = this.state;
+    this.conn?.send('player_removed', { playerId: id });
+    this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
+    this.checkAllAnswered();
+  }
+
+  start() {
+    const s = this.state;
+    if (s.phase !== 'lobby') return;
+    const players = s.players.filter(p => p.online).map(resetPlayer);
+    if (!players.length) return;
+    let deck = this.engine().prepare(s.settings, s.seen);
+    const unseen = deck.filter(q => !s.seen.includes(q.id));
+    let seen = s.seen;
+    if (unseen.length < deck.length && s.seen.length > 0) {
+      // Start a fresh cycle when most questions have already been used.
+      seen = [];
+      deck = this.engine().prepare(s.settings, []);
+    }
+    this.state = {
+      ...s, players, deck, gameNumber: s.gameNumber + 1,
+      total: deck.length, seen: [...seen, ...deck.map(q => q.id)],
+    };
+    this.beginRound(0);
+  }
+
+  private beginRound(index: number) {
+    const s = this.state;
+    const q = s.deck[index];
+    const now = Date.now();
+    const duration = this.engine().prepareMs;
+    this.commit({
+      ...s,
+      phase: 'prepare',
+      index,
+      roundId: uid(),
+      question: { id: q.id, category: q.category, difficulty: q.difficulty, text: '', options: [] },
+      startedAt: now,
+      endsAt: now + duration,
+      duration,
+      answers: {},
+      answered: {},
+      participants: s.players.filter(p => p.online).map(p => p.playerId),
+      reveal: null,
+      previousRanks: Object.fromEntries(s.players.map(p => [p.playerId, rankOf(s.players, p.playerId)])),
+    });
+  }
+
+  private openQuestion() {
+    const s = this.state;
+    const q = s.deck[s.index];
+    const now = Date.now();
+    const duration = this.engine().answerMs;
+    sound.play('go');
+    this.commit({
+      ...s,
+      phase: 'question',
+      question: { id: q.id, category: q.category, difficulty: q.difficulty, text: q.text, options: [...q.options] },
+      startedAt: now,
+      endsAt: now + duration,
+      duration,
+      participants: s.players.filter(p => p.online).map(p => p.playerId),
+    });
+  }
+
+  private checkAllAnswered() {
+    const s = this.state;
+    if (s.phase !== 'question') return;
+    const active = s.players.filter(p => p.online && s.participants.includes(p.playerId));
+    if (active.length > 0 && active.every(p => s.answers[p.playerId])) {
+      this.reveal();
+    }
+  }
+
+  reveal() {
+    const s = this.state;
+    if (s.phase !== 'question') return;
+    const q = s.deck[s.index];
+    const distribution = [0, 0, 0, 0];
+    const results: NonNullable<GameState['reveal']>['results'] = {};
+    const players = s.players.map(p => {
+      if (!s.participants.includes(p.playerId)) return p;
+      const a = s.answers[p.playerId];
+      if (a) distribution[a.choice]++;
+      const correct = !!a && a.choice === q.correct;
+      const scored = scoreAnswer(correct, a?.elapsed ?? s.duration, s.duration, p.streak);
+      results[p.playerId] = {
+        choice: a ? a.choice : null,
+        correct,
+        base: scored.base,
+        bonus: scored.bonus,
+        points: scored.points,
+      };
+      return {
+        ...p,
+        score: p.score + scored.points,
+        streak: scored.streak,
+        bestStreak: Math.max(p.bestStreak, scored.streak),
+        correctCount: p.correctCount + (correct ? 1 : 0),
+        correctTime: p.correctTime + (correct && a ? a.elapsed : 0),
+        fastest: correct && a ? (p.fastest === null ? a.elapsed : Math.min(p.fastest, a.elapsed)) : p.fastest,
+      };
+    });
+    const anyCorrect = Object.values(results).some(r => r.correct);
+    sound.play(anyCorrect ? 'correct' : 'wrong');
+    const now = Date.now();
+    this.commit({
+      ...s, phase: 'reveal', players,
+      reveal: { correct: q.correct, fact: q.fact, distribution, results },
+      startedAt: now, endsAt: now + 6500, duration: 6500,
+    });
+  }
+
+  next() {
+    const s = this.state;
+    if (s.phase === 'reveal') {
+      if (s.index + 1 >= s.total) this.finish();
+      else this.commit({ ...s, phase: 'scoreboard', startedAt: Date.now(), endsAt: 0, duration: 0 });
+    } else if (s.phase === 'scoreboard') {
+      if (s.index + 1 >= s.total) this.finish();
+      else this.beginRound(s.index + 1);
+    }
+  }
+
+  private finish() {
+    sound.play('victory');
+    this.commit({ ...this.state, phase: 'final', startedAt: Date.now(), endsAt: 0, duration: 0 });
+  }
+
+  endGame() {
+    if (['prepare', 'question', 'reveal', 'scoreboard'].includes(this.state.phase)) this.finish();
+  }
+
+  replay() {
+    const s = this.state;
+    if (s.phase !== 'final') return;
+    this.commit({
+      ...s, phase: 'lobby', players: s.players.map(resetPlayer),
+      deck: [], answers: {}, answered: {}, participants: [],
+      question: null, reveal: null, index: 0, total: 0, roundId: '',
+      startedAt: 0, endsAt: 0, duration: 0, previousRanks: {},
+    });
+  }
+
+  close() {
+    this.commit({ ...this.state, phase: 'closed' });
+    save(hostKey(this.state.code), null, 'session');
+  }
+
+  private lastTick = '';
+  private tick() {
+    const s = this.state;
+    if (s.phase === 'closed' || this.conflict) return;
+    const now = Date.now();
+
+    if (s.phase === 'prepare') {
+      if (now >= s.endsAt) {
+        this.openQuestion();
+        return;
+      }
+      const sec = Math.ceil((s.endsAt - now) / 1000);
+      const key = s.roundId + ':p:' + sec;
+      if (key !== this.lastTick) {
+        this.lastTick = key;
+        sound.play('tick');
+      }
+    } else if (s.phase === 'question') {
+      if (now >= s.endsAt) {
+        this.reveal();
+        return;
+      }
+      const sec = Math.ceil((s.endsAt - now) / 1000);
+      if (sec <= 5 && sec > 0) {
+        const key = s.roundId + ':q:' + sec;
+        if (key !== this.lastTick) {
+          this.lastTick = key;
+          sound.play('tick');
+        }
+      }
+    } else if (s.phase === 'reveal' && now >= s.endsAt) {
+      this.next();
+      return;
+    }
+
+    // Low-frequency heartbeat lets phones recover from a missed message.
+    if (now - this.lastHeartbeat > 10000) this.broadcast();
+  }
+}
