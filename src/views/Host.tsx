@@ -9,6 +9,9 @@ import { sound } from '../lib/sound';
 import { getGame } from '../games/registry';
 import { categories, categoryInfo, difficultyLabel, levels, sortedPlayers } from '../games/quiz/engine';
 import type { GameState, Settings } from '../games/types';
+import { isPartyGame, partySettings } from '../games/party/common';
+import { HostParty } from '../games/party/HostParty';
+import { PartyLobbySettings } from '../games/party/Settings';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, CopyButton, FullscreenButton,
   Leaderboard, Logo, Modal, OPTIONS, Podium, QR, Reactions, SoundButton,
@@ -39,7 +42,8 @@ function HostContent({ controller: c, onExit, onConflict }: {
   const s = c.state;
   const game = getGame(s.gameId);
   const online = s.players.filter(p => p.online).length;
-  const inGame = ['prepare', 'question', 'reveal', 'scoreboard'].includes(s.phase);
+  const inGame = ['prepare', 'question', 'reveal', 'scoreboard', 'party'].includes(s.phase);
+  const party = isPartyGame(s.gameId);
 
   useEffect(() => {
     if (c.conflict) onConflict(s.gameId);
@@ -71,9 +75,10 @@ function HostContent({ controller: c, onExit, onConflict }: {
 
     <main className="host-main">
       {s.phase === 'lobby' && <HostLobby c={c} s={s} />}
-      {s.phase === 'prepare' && <HostPrepare s={s} />}
-      {(s.phase === 'question' || s.phase === 'reveal') && <HostQuestion c={c} s={s} />}
-      {s.phase === 'scoreboard' && <section className="scoreboard-screen animate-in">
+      {party && (s.phase === 'party' || s.phase === 'scoreboard') && <HostParty c={c} s={s} />}
+      {!party && s.phase === 'prepare' && <HostPrepare s={s} />}
+      {!party && (s.phase === 'question' || s.phase === 'reveal') && <HostQuestion c={c} s={s} />}
+      {!party && s.phase === 'scoreboard' && <section className="scoreboard-screen animate-in">
         <div className="screen-heading">
           <span className="kicker">SORU {s.index + 1} / {s.total} TAMAMLANDI</span>
           <h1>🏆 Puan durumu</h1>
@@ -151,7 +156,9 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Ekip toplanıyor <span className="wave">👋</span></h1>
       </div>
-      <span className="pill"><Clock3 size={16} /> Her soru 20 saniye</span>
+      <span className="pill"><Clock3 size={16} /> {s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'
+          : s.gameId === 'emoji' ? 'Her bulmaca ' + partySettings(s.settings).emojiTime + ' saniye'
+          : s.gameId === 'agent' ? 'Aranızdaki ajanı bulun' : 'Her soru 20 saniye'}</span>
     </div>
 
     <div className="lobby-grid">
@@ -197,6 +204,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
 
       <aside className="settings-panel glass">
         <div className="panel-heading"><h2><Settings2 size={22} /> Oyun ayarları</h2></div>
+        {isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
         <div className="setting-group">
           <h3>Kategori</h3>
           <div className="category-options">
@@ -236,6 +244,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
           <Play size={22} fill="currentColor" /> Yarışmayı Başlat
         </button>
         <p className="start-hint">{online === 0 ? 'Başlamak için en az bir oyuncu katılmalı.' : online + ' oyuncu hazır. Eğlence başlasın! 🚀'}</p>
+        </>}
       </aside>
     </div>
   </section>;

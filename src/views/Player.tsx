@@ -4,6 +4,9 @@ import { PlayerController, type PlayerSession } from '../lib/player';
 import { REACTIONS, formatScore } from '../lib/utils';
 import { sound } from '../lib/sound';
 import { getGame } from '../games/registry';
+import { isPartyGame } from '../games/party/common';
+import { PlayerParty } from '../games/party/PlayerParty';
+import { PartyPlayerSettings } from '../games/party/Settings';
 import { categoryInfo, difficultyLabel, levels, rankOf } from '../games/quiz/engine';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, Leaderboard, Logo, Modal,
@@ -116,9 +119,11 @@ function PlayerContent({ c, onLeave, onRetry }: {
         <h1>Hazırsın!</h1>
         <p className="player-lead">Ev sahibi oyunu başlatınca başlayacak…</p>
         <div className="player-lobby-info glass">
+          {isPartyGame(s.gameId) ? <PartyPlayerSettings s={s} /> : <>
           <div><span>Kategori</span><strong>{categoryInfo(s.settings.category).emoji} {categoryInfo(s.settings.category).label}</strong></div>
           <div><span>Zorluk</span><strong>{levels.find(l => l.id === s.settings.level)?.label}</strong></div>
           <div><span>Soru sayısı</span><strong>{s.settings.count} soru</strong></div>
+          </>}
         </div>
         <div className="player-friends">
           <div className="avatar-stack">
@@ -128,6 +133,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
         </div>
       </section>}
 
+      {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <PlayerParty c={c} s={s} />}
+      {!isPartyGame(s.gameId) && <>
       {s.phase === 'prepare' && q && <section className="player-center animate-in" key={s.roundId}>
         <span className="kicker">HAZIR OL!</span>
         <h1>Soru {s.index + 1} <span className="muted">/ {s.total}</span></h1>
@@ -208,9 +215,11 @@ function PlayerContent({ c, onLeave, onRetry }: {
         </button>
         <p className="waiting-next">Yeni oyun başlarsa aynı odada devam edeceksin. 💜</p>
       </section>}
+      </>}
     </main>
 
-    {!(s.phase === 'question' && selected === undefined && participating) && <footer className="reaction-bar">
+    {!(s.phase === 'question' && selected === undefined && participating) &&
+      !(isPartyGame(s.gameId) && s.phase === 'party' && s.party?.stage !== 'result') && <footer className="reaction-bar">
       <span>Tepki gönder</span>
       <div>{REACTIONS.map(e => <button key={e} onClick={() => react(e)} aria-label={'Tepki gönder ' + e}>{e}</button>)}</div>
     </footer>}

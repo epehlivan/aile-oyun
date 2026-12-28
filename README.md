@@ -4,7 +4,10 @@ Büyük ekranda (TV veya bilgisayar) ve cep telefonlarında ailecek oynanan canl
 
 - Canlı adres: https://epehlivan.github.io/aile-oyun/
 - Altyapı: Vite, React, TypeScript, Tailwind CSS ve Supabase Realtime (Broadcast + Presence).
-- İlk oyun: Hızlı Bilgi Yarışması — 5 kategoride 120 Türkçe soru.
+- Hızlı Bilgi Yarışması — 5 kategoride 120 Türkçe soru.
+- Çiz ve Tahmin Et — 157 çizilecek Türkçe kelime.
+- Kelime & Emoji Tahmin — 121 emoji bulmacası.
+- Ajan Kim? — 6 kategoride 90 gizli kelime.
 - Veritabanı tablosu gerekmez; oyun durumu ana ekranda tutulur ve oyunculara anlık iletilir.
 
 ## Geliştirme

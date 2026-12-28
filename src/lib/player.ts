@@ -1,6 +1,7 @@
 import { RoomConnection, type ConnectionStatus } from './connection';
 import { load, save, uid } from './utils';
 import type { GameState, PlayerInfo } from '../games/types';
+import { applySegment, validSegment } from '../games/party/common';
 
 export interface PlayerSession {
   code: string;
@@ -144,6 +145,23 @@ export class PlayerController {
       this.fail('Ev sahibi seni odadan çıkardı.');
       return;
     }
+    if (event === 'draw_stroke' || event === 'draw_undo' || event === 'draw_clear') {
+      const current = this.state;
+      const p = current?.party;
+      if (!current || !p || p.stage !== 'drawing' || payload.roundId !== current.roundId || payload.playerId !== p.drawerId) return;
+      let strokes = p.strokes;
+      if (event === 'draw_stroke' && Array.isArray(payload.segments)) {
+        for (const seg of payload.segments) if (validSegment(seg)) strokes = applySegment(strokes, seg);
+      } else if (event === 'draw_undo') {
+        strokes = typeof payload.strokeId === 'string' ? strokes.filter(st => st.id !== payload.strokeId) : strokes.slice(0, -1);
+      } else if (event === 'draw_clear') {
+        strokes = [];
+      }
+      this.state = { ...current, party: { ...p, strokes, drawVersion: p.drawVersion + 1 } };
+      this.emit();
+      return;
+    }
+
     if (event !== 'state_sync' || payload.code !== this.session.code) return;
 
     const next = payload as GameState & { hostId: string };
@@ -218,6 +236,11 @@ export class PlayerController {
     this.conn?.send('player_answer', { playerId: id, roundId: s.roundId, choice });
     try { navigator.vibrate?.(35); } catch { /* optional */ }
     this.emit();
+  }
+
+  sendGame(event: string, data: Record<string, unknown> = {}): boolean {
+    if (!this.state) return false;
+    return this.conn?.send(event, { ...data, playerId: this.session.player.playerId, roundId: this.state.roundId }) ?? false;
   }
 
   react(emoji: string) {

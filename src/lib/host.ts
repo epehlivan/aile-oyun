@@ -4,6 +4,8 @@ import { sound } from './sound';
 import { defaultSettings, type GameState, type HostState, type Player, type Settings } from '../games/types';
 import { getGame } from '../games/registry';
 import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
+import { isPartyGame } from '../games/party/common';
+import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
 
 export const MAX_PLAYERS = 16;
 export interface FloatingReaction {
@@ -34,8 +36,8 @@ export function createHostState(code: string, gameId: string) {
 }
 
 export function publicState(s: HostState): GameState {
-  const { deck: _deck, answers: _answers, seen: _seen, ...rest } = s;
-  void _deck; void _answers; void _seen;
+  const { deck: _deck, answers: _answers, seen: _seen, partySecret: _secret, ...rest } = s;
+  void _deck; void _answers; void _seen; void _secret;
   return rest;
 }
 
@@ -94,6 +96,11 @@ export class HostController {
   dispose() {
     window.clearInterval(this.timer);
     window.clearTimeout(this.syncTimer);
+    if (this.drawingSaveTimer) {
+      window.clearTimeout(this.drawingSaveTimer);
+      this.drawingSaveTimer = undefined;
+      if (this.state.phase !== 'closed') save(hostKey(this.state.code), { hostId: this.hostId, state: this.state }, 'session');
+    }
     window.removeEventListener('online', this.resume);
     document.removeEventListener('visibilitychange', this.resume);
     this.conn?.close();
@@ -106,6 +113,24 @@ export class HostController {
       this.broadcast();
     }
   };
+
+  private guessTimes = new Map<string, number>();
+  private drawingSaveTimer: number | undefined;
+
+  private persistDrawing() {
+    if (this.drawingSaveTimer) return;
+    this.drawingSaveTimer = window.setTimeout(() => {
+      this.drawingSaveTimer = undefined;
+      if (this.state.phase !== 'closed') {
+        save(hostKey(this.state.code), { hostId: this.hostId, state: this.state }, 'session');
+      }
+    }, 300);
+  }
+
+  partyAction(action: string) {
+    const next = partyAction(this.state, action);
+    if (next !== this.state) this.commit(next);
+  }
 
   private commit(next: HostState, sync = true) {
     this.state = { ...next, seq: this.state.seq + 1, sentAt: Date.now() };
@@ -136,7 +161,8 @@ export class HostController {
       return p.online === isOnline ? p : { ...p, online: isOnline };
     });
     if (changed) {
-      this.commit({ ...this.state, players });
+      const next = { ...this.state, players };
+      this.commit(isPartyGame(next.gameId) ? partyPresenceChanged(next) : next);
       this.checkAllAnswered();
     }
   }
@@ -146,6 +172,26 @@ export class HostController {
     const s = this.state;
     if (s.phase === 'closed') {
       if (event === 'request_state' || event === 'player_join') this.broadcast();
+      return;
+    }
+
+    if (isPartyGame(s.gameId) && ['draw_choose', 'draw_stroke', 'draw_undo', 'draw_clear', 'player_guess', 'spy_ready', 'spy_clue', 'spy_vote', 'spy_final'].includes(event)) {
+      if (event === 'player_guess' && typeof payload.playerId === 'string') {
+        const now = Date.now();
+        if (now - (this.guessTimes.get(payload.playerId) ?? 0) < 350) return;
+        this.guessTimes.set(payload.playerId, now);
+      }
+      const next = partyMessage(s, event, payload);
+      if (next !== s) {
+        if (event === 'draw_stroke' || event === 'draw_undo' || event === 'draw_clear') {
+          // Other clients receive drawing events directly; persist without a full broadcast.
+          this.state = { ...next, seq: this.state.seq + 1, sentAt: Date.now() };
+          this.persistDrawing();
+          this.emit();
+        } else {
+          this.commit(next);
+        }
+      }
       return;
     }
 
@@ -248,7 +294,8 @@ export class HostController {
         if (s.phase === 'lobby') {
           this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
         } else {
-          this.commit({ ...s, players: s.players.map(p => p.playerId === id ? { ...p, online: false } : p) });
+          const next = { ...s, players: s.players.map(p => p.playerId === id ? { ...p, online: false } : p) };
+          this.commit(isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
           this.checkAllAnswered();
         }
         break;
@@ -270,13 +317,19 @@ export class HostController {
   removePlayer(id: string) {
     const s = this.state;
     this.conn?.send('player_removed', { playerId: id });
-    this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
+    const next = { ...s, players: s.players.filter(p => p.playerId !== id) };
+    this.commit(isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
     this.checkAllAnswered();
   }
 
   start() {
     const s = this.state;
     if (s.phase !== 'lobby') return;
+    if (isPartyGame(s.gameId)) {
+      const next = startParty(s);
+      if (next !== s) this.commit(next);
+      return;
+    }
     const players = s.players.filter(p => p.online).map(resetPlayer);
     if (!players.length) return;
     let deck = this.engine().prepare(s.settings, s.seen);
@@ -383,6 +436,10 @@ export class HostController {
 
   next() {
     const s = this.state;
+    if (isPartyGame(s.gameId)) {
+      this.partyAction('next');
+      return;
+    }
     if (s.phase === 'reveal') {
       if (s.index + 1 >= s.total) this.finish();
       else this.commit({ ...s, phase: 'scoreboard', startedAt: Date.now(), endsAt: 0, duration: 0 });
@@ -398,7 +455,7 @@ export class HostController {
   }
 
   endGame() {
-    if (['prepare', 'question', 'reveal', 'scoreboard'].includes(this.state.phase)) this.finish();
+    if (['prepare', 'question', 'reveal', 'scoreboard', 'party'].includes(this.state.phase)) this.finish();
   }
 
   replay() {
@@ -406,6 +463,7 @@ export class HostController {
     if (s.phase !== 'final') return;
     this.commit({
       ...s, phase: 'lobby', players: s.players.map(resetPlayer),
+      party: null, partySecret: null,
       deck: [], answers: {}, answered: {}, participants: [],
       question: null, reveal: null, index: 0, total: 0, roundId: '',
       startedAt: 0, endsAt: 0, duration: 0, previousRanks: {},
@@ -422,6 +480,24 @@ export class HostController {
     const s = this.state;
     if (s.phase === 'closed' || this.conflict) return;
     const now = Date.now();
+
+    if (isPartyGame(s.gameId)) {
+      const next = partyTick(s, now);
+      if (next !== s) {
+        this.commit(next);
+        return;
+      }
+      if (s.phase === 'party' && s.endsAt && s.party && ['choose', 'drawing', 'puzzle', 'voting', 'lastChance'].includes(s.party.stage)) {
+        const sec = Math.ceil((s.endsAt - now) / 1000);
+        const key = s.roundId + ':' + s.party.stage + ':' + sec;
+        if (sec <= 5 && sec > 0 && key !== this.lastTick) {
+          this.lastTick = key;
+          sound.play('tick');
+        }
+      }
+      if (now - this.lastHeartbeat > 10000) this.broadcast();
+      return;
+    }
 
     if (s.phase === 'prepare') {
       if (now >= s.endsAt) {

@@ -1,12 +1,14 @@
 import type { CategoryId, Difficulty, Question } from './quiz/questions';
+import type { PartyPublic, PartySecret, PartySettings } from './party/types';
 
-export type Phase = 'lobby' | 'prepare' | 'question' | 'reveal' | 'scoreboard' | 'final' | 'closed';
+export type Phase = 'lobby' | 'prepare' | 'question' | 'reveal' | 'scoreboard' | 'party' | 'final' | 'closed';
 export type Level = 'family' | 'kids' | 'hard';
 
 export interface Settings {
   category: CategoryId | 'mixed';
   level: Level;
   count: 5 | 10 | 15;
+  party?: PartySettings;
 }
 
 export interface PlayerInfo {
@@ -74,12 +76,14 @@ export interface GameState {
   previousRanks: Record<string, number>;
   seq: number;
   sentAt: number;
+  party?: PartyPublic | null;
 }
 
 export interface HostState extends GameState {
   deck: Question[];
   answers: Record<string, Answer>;
   seen: string[];
+  partySecret?: PartySecret | null;
 }
 
 export interface GameEngine {

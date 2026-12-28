@@ -1,6 +1,7 @@
 import type { GameEngine } from './types';
 import { quizEngine } from './quiz/engine';
 import { questions } from './quiz/questions';
+import { drawWords, emojiPuzzles, spyWords } from './party/content';
 
 export interface GameDefinition {
   id: string;
@@ -36,9 +37,9 @@ export const games: GameDefinition[] = [
     emoji: '🎨',
     decorations: ['🖌️', '🌈'],
     theme: 'pink',
-    available: false,
-    players: '3+ oyuncu',
-    duration: 'Çizim ve hayal gücü',
+    available: true,
+    players: '2–16 oyuncu',
+    duration: drawWords.length + ' çizilecek kelime',
   },
   {
     id: 'emoji',
@@ -47,9 +48,9 @@ export const games: GameDefinition[] = [
     emoji: '🧩',
     decorations: ['🎬', '💬'],
     theme: 'cyan',
-    available: false,
+    available: true,
     players: '1+ oyuncu',
-    duration: 'Kelime bulmacaları',
+    duration: emojiPuzzles.length + ' emoji bulmacası',
   },
   {
     id: 'agent',
@@ -58,9 +59,9 @@ export const games: GameDefinition[] = [
     emoji: '🕵️',
     decorations: ['🔍', '🎭'],
     theme: 'orange',
-    available: false,
+    available: true,
     players: '3+ oyuncu',
-    duration: 'Gizem ve kahkaha',
+    duration: spyWords.length + ' gizli kelime',
   },
 ];
 
