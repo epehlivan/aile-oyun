@@ -1,0 +1,81 @@
+import { Play } from 'lucide-react';
+import type { HostController } from '../../lib/host';
+import { sound } from '../../lib/sound';
+import type { GameState } from '../types';
+import { wordSettings } from './engine';
+import { passaSets } from './passaparolaClues';
+import type { WordSettings } from './types';
+
+export const lingoLevels: { value: WordSettings['lingoLevel']; label: string; emoji: string }[] = [
+  { value: 'aile', label: 'Aile Karışık', emoji: '👨‍👩‍👧‍👦' },
+  { value: 'cocuk', label: 'Çocuk Dostu', emoji: '🧸' },
+  { value: 'zor', label: 'Zorlu', emoji: '🔥' },
+];
+
+function Choices<T extends string | number>({ title, value, options, onChange, columns = 3 }: {
+  title: string;
+  value: T;
+  options: { value: T; label: string; emoji?: string }[];
+  onChange: (value: T) => void;
+  columns?: number;
+}) {
+  return <div className="setting-group">
+    <h3>{title}</h3>
+    <div className="party-choices" style={{ gridTemplateColumns: 'repeat(' + columns + ', minmax(0, 1fr))' }}>
+      {options.map(o => <button key={String(o.value)}
+        className={'setting-option ' + (value === o.value ? 'selected ' : '') + (columns === 3 ? 'centered' : '')}
+        aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+        {o.emoji && <span>{o.emoji}</span>}{o.label}
+      </button>)}
+    </div>
+  </div>;
+}
+
+export function WordLobbySettings({ c, s }: { c: HostController; s: GameState }) {
+  const cfg = wordSettings(s.settings);
+  const online = s.players.filter(p => p.online).length;
+  const set = (v: Partial<WordSettings>) => {
+    sound.play('click');
+    c.updateSettings({ words: { ...cfg, ...v } });
+  };
+  return <div className={'word-settings ws-' + s.gameId}>
+    {s.gameId === 'lingo' ? <>
+      <Choices title="Tur Sayısı" value={cfg.lingoCount} onChange={lingoCount => set({ lingoCount })}
+        options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' kelime' }))} />
+      <Choices title="Süre" value={cfg.lingoTime} onChange={lingoTime => set({ lingoTime })}
+        options={([60, 90, 120] as const).map(n => ({ value: n, label: n + ' sn' }))} />
+      <Choices title="Zorluk" columns={1} value={cfg.lingoLevel} onChange={lingoLevel => set({ lingoLevel })}
+        options={lingoLevels} />
+      <p className="setting-note">İlk harf açık gelir. Her kelime için 5 tahmin hakkın var. Yeşil: doğru yerde, sarı: kelimede var, gri: kelimede yok.</p>
+    </> : <>
+      <Choices title="Soru Seti" columns={2} value={cfg.passaSet} onChange={passaSet => set({ passaSet })}
+        options={passaSets.map(x => ({ value: x.id, label: x.label, emoji: x.emoji }))} />
+      <Choices title="Harf Başına Süre" value={cfg.passaTime} onChange={passaTime => set({ passaTime })}
+        options={([15, 20, 25] as const).map(n => ({ value: n, label: n + ' sn' }))} />
+      <p className="setting-note">Herkes aynı anda yarışır. Kimsenin bilemediği ve pas geçilen harfler, Z’den sonra ikinci turda yeniden sorulur.</p>
+    </>}
+    <button className="btn btn-primary btn-lg full start-btn"
+      disabled={online === 0 || c.status !== 'connected'}
+      onClick={() => { sound.unlock(); c.start(); }}>
+      <Play size={22} fill="currentColor" /> Oyunu Başlat
+    </button>
+    <p className="start-hint">{online === 0 ? 'Başlamak için en az bir oyuncu katılmalı.' : online + ' oyuncu hazır. Eğlence başlasın! 🚀'}</p>
+  </div>;
+}
+
+export function WordPlayerSettings({ s }: { s: GameState }) {
+  const cfg = wordSettings(s.settings);
+  const set = passaSets.find(x => x.id === cfg.passaSet);
+  const rows: [string, string][] = s.gameId === 'lingo'
+    ? [
+        ['Tur sayısı', cfg.lingoCount + ' kelime'],
+        ['Süre', cfg.lingoTime + ' saniye'],
+        ['Zorluk', lingoLevels.find(l => l.value === cfg.lingoLevel)?.label ?? ''],
+      ]
+    : [
+        ['Soru seti', set ? set.emoji + ' ' + set.label : ''],
+        ['Harf başına süre', cfg.passaTime + ' saniye'],
+        ['Harf sayısı', '26 harf'],
+      ];
+  return <>{rows.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</>;
+}

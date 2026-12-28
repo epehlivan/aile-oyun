@@ -62,7 +62,11 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
               <span className={'game-badge ' + (g.available ? 'live' : '')}>
                 {g.available ? <><i /> Oynamaya hazır</> : <><Clock3 size={13} /> Yakında</>}
               </span>
-              <span className="game-emoji">{g.emoji}</span>
+              {g.id === 'lingo'
+                ? <span className="game-word-art" aria-hidden="true">{['L','I','N','G','O'].map((ch, j) => <span key={j}>{ch}</span>)}</span>
+                : g.id === 'passaparola'
+                  ? <span className="game-wheel-art" aria-hidden="true"><strong>A</strong><span>B</span><span>C</span><span>D</span><span>E</span></span>
+                  : <span className="game-emoji">{g.emoji}</span>}
               {g.decorations.map((d, j) => <span key={j} className={'game-deco deco-' + j}>{d}</span>)}
             </div>
             <div className="game-body">

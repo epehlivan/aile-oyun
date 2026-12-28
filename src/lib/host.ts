@@ -6,6 +6,8 @@ import { getGame } from '../games/registry';
 import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
 import { isPartyGame } from '../games/party/common';
 import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
+import { isWordGame } from '../games/words/types';
+import { startWords, wordsAction, wordsMessage, wordsPresenceChanged, wordsTick } from '../games/words/engine';
 
 export const MAX_PLAYERS = 16;
 export interface FloatingReaction {
@@ -36,8 +38,8 @@ export function createHostState(code: string, gameId: string) {
 }
 
 export function publicState(s: HostState): GameState {
-  const { deck: _deck, answers: _answers, seen: _seen, partySecret: _secret, ...rest } = s;
-  void _deck; void _answers; void _seen; void _secret;
+  const { deck: _deck, answers: _answers, seen: _seen, partySecret: _secret, wordsSecret: _wordsSecret, ...rest } = s;
+  void _deck; void _answers; void _seen; void _secret; void _wordsSecret;
   return rest;
 }
 
@@ -128,7 +130,7 @@ export class HostController {
   }
 
   partyAction(action: string) {
-    const next = partyAction(this.state, action);
+    const next = isWordGame(this.state.gameId) ? wordsAction(this.state, action) : partyAction(this.state, action);
     if (next !== this.state) this.commit(next);
   }
 
@@ -162,7 +164,7 @@ export class HostController {
     });
     if (changed) {
       const next = { ...this.state, players };
-      this.commit(isPartyGame(next.gameId) ? partyPresenceChanged(next) : next);
+      this.commit(isWordGame(next.gameId) ? wordsPresenceChanged(next) : isPartyGame(next.gameId) ? partyPresenceChanged(next) : next);
       this.checkAllAnswered();
     }
   }
@@ -192,6 +194,12 @@ export class HostController {
           this.commit(next);
         }
       }
+      return;
+    }
+
+    if (isWordGame(s.gameId) && ['lingo_guess', 'passa_answer', 'passa_pass'].includes(event)) {
+      const next = wordsMessage(s, event, payload);
+      if (next !== s) this.commit(next);
       return;
     }
 
@@ -295,7 +303,7 @@ export class HostController {
           this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
         } else {
           const next = { ...s, players: s.players.map(p => p.playerId === id ? { ...p, online: false } : p) };
-          this.commit(isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
+          this.commit(isWordGame(s.gameId) ? wordsPresenceChanged(next) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
           this.checkAllAnswered();
         }
         break;
@@ -318,13 +326,18 @@ export class HostController {
     const s = this.state;
     this.conn?.send('player_removed', { playerId: id });
     const next = { ...s, players: s.players.filter(p => p.playerId !== id) };
-    this.commit(isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
+    this.commit(isWordGame(s.gameId) ? wordsPresenceChanged(next) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
     this.checkAllAnswered();
   }
 
   start() {
     const s = this.state;
     if (s.phase !== 'lobby') return;
+    if (isWordGame(s.gameId)) {
+      const next = startWords(s);
+      if (next !== s) this.commit(next);
+      return;
+    }
     if (isPartyGame(s.gameId)) {
       const next = startParty(s);
       if (next !== s) this.commit(next);
@@ -436,7 +449,7 @@ export class HostController {
 
   next() {
     const s = this.state;
-    if (isPartyGame(s.gameId)) {
+    if (isPartyGame(s.gameId) || isWordGame(s.gameId)) {
       this.partyAction('next');
       return;
     }
@@ -463,7 +476,7 @@ export class HostController {
     if (s.phase !== 'final') return;
     this.commit({
       ...s, phase: 'lobby', players: s.players.map(resetPlayer),
-      party: null, partySecret: null,
+      party: null, partySecret: null, words: null, wordsSecret: null,
       deck: [], answers: {}, answered: {}, participants: [],
       question: null, reveal: null, index: 0, total: 0, roundId: '',
       startedAt: 0, endsAt: 0, duration: 0, previousRanks: {},
@@ -480,6 +493,24 @@ export class HostController {
     const s = this.state;
     if (s.phase === 'closed' || this.conflict) return;
     const now = Date.now();
+
+    if (isWordGame(s.gameId)) {
+      const next = wordsTick(s, now);
+      if (next !== s) {
+        this.commit(next);
+        return;
+      }
+      if (s.phase === 'party' && s.endsAt && s.words?.stage === 'playing') {
+        const sec = Math.ceil((s.endsAt - now) / 1000);
+        const key = s.roundId + ':w:' + sec;
+        if (sec <= 5 && sec > 0 && key !== this.lastTick) {
+          this.lastTick = key;
+          sound.play('tick');
+        }
+      }
+      if (now - this.lastHeartbeat > 10000) this.broadcast();
+      return;
+    }
 
     if (isPartyGame(s.gameId)) {
       const next = partyTick(s, now);

@@ -2,6 +2,8 @@ import type { GameEngine } from './types';
 import { quizEngine } from './quiz/engine';
 import { questions } from './quiz/questions';
 import { drawWords, emojiPuzzles, spyWords } from './party/content';
+import { lingoWords } from './words/lingoWords';
+import { passaClues } from './words/passaparolaClues';
 
 export interface GameDefinition {
   id: string;
@@ -9,7 +11,7 @@ export interface GameDefinition {
   description: string;
   emoji: string;
   decorations: string[];
-  theme: 'violet' | 'pink' | 'cyan' | 'orange';
+  theme: 'violet' | 'pink' | 'cyan' | 'orange' | 'emerald' | 'royal';
   available: boolean;
   players: string;
   duration: string;
@@ -62,6 +64,28 @@ export const games: GameDefinition[] = [
     available: true,
     players: '3+ oyuncu',
     duration: spyWords.length + ' gizli kelime',
+  },
+  {
+    id: 'lingo',
+    title: 'Lingo',
+    description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',
+    emoji: '🟩',
+    decorations: ['🔤', '✨', '🏆'],
+    theme: 'emerald',
+    available: true,
+    players: '1+ oyuncu',
+    duration: lingoWords.length + ' gizli kelime',
+  },
+  {
+    id: 'passaparola',
+    title: 'Passaparola',
+    description: 'A’dan Z’ye harf çemberini çevir. Bildiğini söyle, bilmediğine pas de!',
+    emoji: '🎡',
+    decorations: ['💬', '⭐', '⚡'],
+    theme: 'royal',
+    available: true,
+    players: '1+ oyuncu',
+    duration: passaClues.length + ' harf sorusu',
   },
 ];
 

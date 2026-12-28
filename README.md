@@ -8,6 +8,8 @@ Büyük ekranda (TV veya bilgisayar) ve cep telefonlarında ailecek oynanan canl
 - Çiz ve Tahmin Et — 157 çizilecek Türkçe kelime.
 - Kelime & Emoji Tahmin — 121 emoji bulmacası.
 - Ajan Kim? — 6 kategoride 90 gizli kelime.
+- Lingo — 3 zorluk seviyesinde 542 beş harfli Türkçe kelime.
+- Passaparola — 26 harflik çemberde 3 sette 78 Türkçe soru.
 - Veritabanı tablosu gerekmez; oyun durumu ana ekranda tutulur ve oyunculara anlık iletilir.
 
 ## Geliştirme

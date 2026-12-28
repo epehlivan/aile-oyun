@@ -7,6 +7,9 @@ import { getGame } from '../games/registry';
 import { isPartyGame } from '../games/party/common';
 import { PlayerParty } from '../games/party/PlayerParty';
 import { PartyPlayerSettings } from '../games/party/Settings';
+import { isWordGame } from '../games/words/types';
+import { PlayerWords } from '../games/words/PlayerWords';
+import { WordPlayerSettings } from '../games/words/Settings';
 import { categoryInfo, difficultyLabel, levels, rankOf } from '../games/quiz/engine';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, Leaderboard, Logo, Modal,
@@ -115,11 +118,11 @@ function PlayerContent({ c, onLeave, onRetry }: {
     <main className="player-main">
       {s.phase === 'lobby' && <section className="player-lobby animate-in">
         <div className="waiting-avatar large"><Avatar player={me} size="xl" /><span className="ready-check"><Check size={20} strokeWidth={3} /></span></div>
-        <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
+        <span className="kicker">{game.emoji} {game.id === 'lingo' ? 'LINGO' : game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Hazırsın!</h1>
         <p className="player-lead">Ev sahibi oyunu başlatınca başlayacak…</p>
         <div className="player-lobby-info glass">
-          {isPartyGame(s.gameId) ? <PartyPlayerSettings s={s} /> : <>
+          {isWordGame(s.gameId) ? <WordPlayerSettings s={s} /> : isPartyGame(s.gameId) ? <PartyPlayerSettings s={s} /> : <>
           <div><span>Kategori</span><strong>{categoryInfo(s.settings.category).emoji} {categoryInfo(s.settings.category).label}</strong></div>
           <div><span>Zorluk</span><strong>{levels.find(l => l.id === s.settings.level)?.label}</strong></div>
           <div><span>Soru sayısı</span><strong>{s.settings.count} soru</strong></div>
@@ -133,8 +136,9 @@ function PlayerContent({ c, onLeave, onRetry }: {
         </div>
       </section>}
 
+      {isWordGame(s.gameId) && s.phase === 'party' && <PlayerWords c={c} s={s} />}
       {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <PlayerParty c={c} s={s} />}
-      {!isPartyGame(s.gameId) && <>
+      {(!isPartyGame(s.gameId) && (!isWordGame(s.gameId) || s.phase === 'final')) && <>
       {s.phase === 'prepare' && q && <section className="player-center animate-in" key={s.roundId}>
         <span className="kicker">HAZIR OL!</span>
         <h1>Soru {s.index + 1} <span className="muted">/ {s.total}</span></h1>
@@ -219,7 +223,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
     </main>
 
     {!(s.phase === 'question' && selected === undefined && participating) &&
-      !(isPartyGame(s.gameId) && s.phase === 'party' && s.party?.stage !== 'result') && <footer className="reaction-bar">
+      !(isPartyGame(s.gameId) && s.phase === 'party' && s.party?.stage !== 'result') &&
+      !(isWordGame(s.gameId) && s.phase === 'party') && <footer className="reaction-bar">
       <span>Tepki gönder</span>
       <div>{REACTIONS.map(e => <button key={e} onClick={() => react(e)} aria-label={'Tepki gönder ' + e}>{e}</button>)}</div>
     </footer>}
