@@ -53,9 +53,10 @@ export const games: GameDefinition[] = [
         "Sıra sana gelince telefonundan bir kelime seç.",
         "Kelimeyi yazmadan veya söylemeden telefonuna çiz; çizimin büyük ekranda görünür.",
         "Diğer oyuncular çizime bakıp tahminlerini telefonlarından gönderir.",
-        "Süre bitince veya herkes bilince çizim sırası başka oyuncuya geçer."
+        "Süre bitince veya herkes bilince çizim sırası başka oyuncuya geçer.",
+        "Takım Modu'nda lobide Takım'ı seçip takım sayısını belirleyin. Takımları Karıştır ile yeniden dağıtabilir, bir oyuncuya dokunup başka takıma taşıyabilirsiniz. Her takımda en az 2 oyuncu olmalı."
       ],
-      "tip": "Erken bilen daha çok puan alır. Çizen oyuncu, kelimeyi bilen her arkadaş için 300 puan kazanır."
+      "tip": "Takım Modu'nda (4+ oyuncuda varsayılan) oyuncular 2–4 takıma ayrılır; takımlar sırayla oynar ve her seferinde takımdan biri çizer, yalnızca o takımın arkadaşları tahmin eder. Takım ne kadar erken bilirse o kadar çok puan alır: en fazla 100, bilirse en az 20, süre dolarsa 0. Diğer takımlar çizimi izler ve tepki gönderebilir. Bireysel Mod'da erken bilen daha çok puan alır; çizen oyuncu, kelimeyi bilen her arkadaş için 300 puan kazanır."
     },
     title: 'Çiz ve Tahmin Et',
     description: 'Telefonunda çiz, büyük ekranda herkes tahmin etsin. Sanat yeteneği şart değil!',

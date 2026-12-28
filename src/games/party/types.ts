@@ -7,6 +7,27 @@ export interface PartySettings {
   spyCategory: string;
   spyCount: 1 | 2;
   clueRounds: 1 | 2;
+  /** Çiz ve Tahmin Et: 'auto' = 4+ oyuncuda Takım, aksi halde Bireysel. */
+  drawMode?: DrawModeChoice;
+  drawTeamCount?: 2 | 3 | 4;
+  /** Ev sahibinin elle yaptığı takım atamaları (oyuncu -> takım sırası). */
+  drawTeams?: Record<string, number>;
+}
+
+export type DrawModeChoice = 'auto' | 'team' | 'solo';
+
+export interface TeamTurn {
+  team: number;
+  drawerId: string;
+}
+
+export interface DrawTeamResult {
+  team: number;
+  drawerId: string | null;
+  guesserId: string | null;
+  points: number;
+  elapsed: number;
+  skipped: boolean;
 }
 
 export const defaultPartySettings: PartySettings = {
@@ -108,6 +129,12 @@ export interface PartyPublic {
   voted: string[];
   spyResult: SpyResult | null;
   finalDone: string[];
+  /** Takım modu (yalnızca Çiz ve Tahmin Et). */
+  teamMode?: boolean;
+  teams?: string[][];
+  teamScores?: number[];
+  activeTeam?: number | null;
+  teamResult?: DrawTeamResult | null;
 }
 
 export interface PartySecret {
@@ -123,4 +150,6 @@ export interface PartySecret {
   finalOptions: string[];
   finalGuesses: Record<string, string>;
   categoryId: string;
+  schedule?: TeamTurn[];
+  drawerOfflineSince?: number;
 }

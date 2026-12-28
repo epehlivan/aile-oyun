@@ -5,6 +5,10 @@ import type { GameState } from '../types';
 import { Avatar, Leaderboard } from '../../components/ui';
 import { formatScore } from '../../lib/utils';
 import { sound } from '../../lib/sound';
+import { REACTIONS } from '../../lib/utils';
+import { teamDef, teamOf } from './teams';
+import { TeamBadge, TeamScoreboard } from './TeamViews';
+import type { CSSProperties } from 'react';
 import { partySettings } from './common';
 import { ClueList, SpyFinalSummary } from './HostParty';
 import {
@@ -26,6 +30,7 @@ export function PlayerParty({ c, s }: { c: PlayerController; s: GameState }) {
   }
 
   if (p.stage === 'result') {
+    if (p.kind === 'draw' && p.teamMode) return <PlayerTeamResult s={s} id={id} />;
     const gain = p.gains[id] ?? 0;
     return <section className={'player-result animate-in ' + (gain > 0 ? 'success' : 'failure')}>
       <div className="result-emoji">{gain > 0 ? '🎉' : p.kind === 'spy' ? '🕵️' : '💪'}</div>
@@ -75,10 +80,15 @@ function PlayerDraw({ c, s }: { c: PlayerController; s: GameState }) {
   const id = c.session.player.playerId;
   const drawer = findPlayer(s, p.drawerId);
   const isDrawer = p.drawerId === id;
+  const teamMode = !!p.teamMode && !!p.teams;
+  const myTeam = teamMode ? teamOf(p.teams, id) : null;
+  const activeTeam = teamMode ? (p.activeTeam ?? null) : null;
+  const onActiveTeam = teamMode && myTeam !== null && myTeam === activeTeam;
 
   if (p.stage === 'choose') {
     if (isDrawer) {
       return <section className="player-party animate-in">
+        {teamMode && myTeam !== null && <div className="player-team-banner"><TeamBadge team={myTeam} /></div>}
         <span className="kicker">🎨 ÇİZME SIRASI SENDE</span>
         <h1 className="mobile-party-title">Bir kelime seç!</h1>
         <PartyTimer s={s} offset={c.offset} compact />
@@ -93,6 +103,7 @@ function PlayerDraw({ c, s }: { c: PlayerController; s: GameState }) {
       </section>;
     }
     return <section className="player-center animate-in">
+      {teamMode && activeTeam !== null && <div className="player-team-banner"><TeamBadge team={activeTeam} /><small>{onActiveTeam ? 'Takımın çiziyor!' : 'Diğer takım hazırlanıyor'}</small></div>}
       {drawer && <div className="waiting-avatar"><Avatar player={drawer} size="xl" /></div>}
       <span className="kicker">🎨 TUR {p.round} / {p.totalRounds}</span>
       <h1>{drawer?.name}</h1>
@@ -103,9 +114,10 @@ function PlayerDraw({ c, s }: { c: PlayerController; s: GameState }) {
 
   if (isDrawer) {
     return <section className="player-party draw-player">
+      {teamMode && myTeam !== null && <div className="player-team-banner"><TeamBadge team={myTeam} /><small>Takımın için çiziyorsun!</small></div>}
       <div className="drawer-word">
         <div><small>Çizeceğin kelime</small><strong>{p.cards[id]?.word}</strong></div>
-        <span>{Object.keys(p.solved).length} kişi bildi</span>
+        <span>{teamMode ? 'Takımın tahmin ediyor' : Object.keys(p.solved).length + ' kişi bildi'}</span>
       </div>
       <PartyTimer s={s} offset={c.offset} compact />
       <DrawingPad c={c} s={s} />
@@ -113,7 +125,29 @@ function PlayerDraw({ c, s }: { c: PlayerController; s: GameState }) {
     </section>;
   }
 
+  if (teamMode && !onActiveTeam) {
+    return <section className="player-party team-watch animate-in">
+      {activeTeam !== null && <div className="player-team-banner"><TeamBadge team={activeTeam} /><small>Sıra bu takımda</small></div>}
+      <div className="player-question-top">
+        <strong>🎨 {drawer?.name} çiziyor</strong>
+        <span>Tur {p.round} / {p.totalRounds}</span>
+      </div>
+      <PartyTimer s={s} offset={c.offset} compact />
+      <div className="mobile-board"><DrawingCanvas strokes={p.strokes} /></div>
+      <div className="mobile-mask glass"><WordMask mask={p.mask} compact /></div>
+      <div className="watch-note glass">
+        <strong>👀 İzliyorsun</strong>
+        <span>{myTeam === null ? 'Bu turda izleyicisin.' : 'Şimdi diğer takımın sırası. Sadece sırası gelen takım tahmin edebilir.'}</span>
+      </div>
+      <TeamScoreboard s={s} compact />
+      <div className="watch-reactions" aria-label="Tepki gönder">
+        {REACTIONS.map(e => <button key={e} onClick={() => c.react(e)} aria-label={'Tepki gönder ' + e}>{e}</button>)}
+      </div>
+    </section>;
+  }
+
   return <section className="player-party animate-in">
+    {teamMode && myTeam !== null && <div className="player-team-banner"><TeamBadge team={myTeam} /><small>Sıra takımında! Tahmin et 💪</small></div>}
     <div className="player-question-top">
       <strong>🎨 {drawer?.name} çiziyor</strong>
       <span>Tur {p.round} / {p.totalRounds}</span>
@@ -293,5 +327,32 @@ function PlayerSpy({ c, s }: { c: PlayerController; s: GameState }) {
       ? 'Yakalanan ajan gizli kelimeyi tahmin etmeye çalışıyor…'
       : 'Oylar açıklanıyor. Büyük ekrana bak!'}</p>
     {p.stage === 'lastChance' && <PartyTimer s={s} offset={c.offset} compact />}
+  </section>;
+}
+
+
+function PlayerTeamResult({ s, id }: { s: GameState; id: string }) {
+  const p = s.party!;
+  const r = p.teamResult;
+  const team = r?.team ?? p.activeTeam ?? 0;
+  const myTeam = teamOf(p.teams, id);
+  const mine = myTeam === team;
+  const solved = !!r?.guesserId;
+  const d = teamDef(team);
+  const style = { '--team': d.color, '--team-soft': d.soft } as CSSProperties;
+  return <section className={'player-result team-player-result animate-in ' + (solved && mine ? 'success' : 'failure')} style={style}>
+    <div className="result-emoji">{solved ? (mine ? '🎉' : '👀') : '⏰'}</div>
+    <span className="kicker">{p.answer ? 'ÇİZİLEN KELİME' : 'TUR GEÇİLDİ'}</span>
+    <h1 className="player-answer">{p.answer ?? '—'}</h1>
+    <div className="player-team-banner"><TeamBadge team={team} /></div>
+    <p className="player-lead">
+      {r?.skipped ? 'Çizen oyuncunun bağlantısı koptu, sıradaki çizime geçiliyor.'
+        : solved ? <><strong>{findPlayer(s, r?.guesserId)?.name}</strong> bildi!</>
+          : 'Bu turda kelime bilinemedi.'}
+    </p>
+    <div className="result-points">+{formatScore(r?.points ?? 0)} <small>takım puanı</small></div>
+    {myTeam !== null && <p className="muted">Senin takımın: {teamDef(myTeam).emoji} {teamDef(myTeam).name}</p>}
+    <TeamScoreboard s={s} compact />
+    <p className="waiting-next">Ev sahibinin devam etmesi bekleniyor.</p>
   </section>;
 }

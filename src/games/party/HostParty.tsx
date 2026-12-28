@@ -8,6 +8,9 @@ import {
   Countdown, DrawingCanvas, EmojiDisplay, GuessFeed, PartyTimer,
   PlayerName, SolvedList, WordMask, findPlayer,
 } from './Shared';
+import { teamDef } from './teams';
+import { TeamPointsMeter, TeamScoreboard } from './TeamViews';
+import type { CSSProperties } from 'react';
 
 export function HostParty({ c, s }: { c: HostController; s: GameState }) {
   const p = s.party;
@@ -38,9 +41,13 @@ export function HostParty({ c, s }: { c: HostController; s: GameState }) {
 function HostDraw({ c, s }: { c: HostController; s: GameState }) {
   const p = s.party!;
   const drawer = findPlayer(s, p.drawerId);
+  const team = p.teamMode && p.activeTeam != null ? p.activeTeam : null;
   if (p.stage === 'choose') {
     return <section className="party-spotlight-screen animate-in" key={s.roundId}>
       <span className="kicker">🎨 ÇİZ VE TAHMİN ET · TUR {p.round} / {p.totalRounds}</span>
+      {team !== null && <div className="team-banner" style={{ '--team': teamDef(team).color, '--team-soft': teamDef(team).soft } as CSSProperties}>
+        <span>Sıra</span><strong>{teamDef(team).emoji} {teamDef(team).name}</strong><span>takımında!</span>
+      </div>}
       <div className="spotlight-card glass pink">
         {drawer && <div className="spotlight-avatar"><Avatar player={drawer} size="xl" /></div>}
         <h1>🎨 {drawer?.avatar} {drawer?.name} kelime seçiyor...</h1>
@@ -50,6 +57,7 @@ function HostDraw({ c, s }: { c: HostController; s: GameState }) {
     </section>;
   }
 
+  if (p.teamMode) return <HostTeamDraw c={c} s={s} />;
   const guessers = s.participants.filter(id => id !== p.drawerId);
   return <section className="draw-host animate-in" key={s.roundId}>
     <div className="draw-host-top">
@@ -77,6 +85,53 @@ function HostDraw({ c, s }: { c: HostController; s: GameState }) {
         </div>
         <button className="btn btn-ghost btn-sm" onClick={() => c.partyAction('skip')}>
           {guessers.length === 0 ? 'Çizimi bitir' : 'Turu bitir'} <ArrowRight size={16} />
+        </button>
+      </aside>
+    </div>
+  </section>;
+}
+
+
+function HostTeamDraw({ c, s }: { c: HostController; s: GameState }) {
+  const p = s.party!;
+  const drawer = findPlayer(s, p.drawerId);
+  const team = p.activeTeam ?? 0;
+  const d = teamDef(team);
+  const style = { '--team': d.color, '--team-soft': d.soft } as CSSProperties;
+  const guessers = (p.teams?.[team] ?? []).filter(id => id !== p.drawerId);
+  return <section className="draw-host team-draw-host animate-in" key={s.roundId} style={style}>
+    <div className="team-banner big">
+      <span>Sıra</span><strong>{d.emoji} {d.name}</strong><span>takımında!</span>
+      <small>Tur {p.round} / {p.totalRounds} · Çizim {p.turn} / {p.totalTurns}</small>
+    </div>
+    <div className="draw-host-top">
+      <div className="drawer-chip glass">
+        {drawer && <Avatar player={drawer} size="sm" />}
+        <div><small>🎨 Çizen</small><strong>{drawer?.name ?? 'Oyuncu'}</strong></div>
+      </div>
+      <div className="draw-word">
+        <WordMask mask={p.mask} />
+        <small>{p.category} · {p.mask.filter(ch => /[\p{L}\p{N}]/u.test(ch)).length} harf</small>
+      </div>
+      <span className="pill strong team-guessers-pill">🎯 {guessers.map(id => findPlayer(s, id)?.name).filter(Boolean).join(', ')} tahmin ediyor</span>
+    </div>
+    <div className="team-timer-row">
+      <PartyTimer s={s} compact />
+      <TeamPointsMeter s={s} />
+    </div>
+    <div className="draw-layout team-draw-layout">
+      <div className="tv-board team-board"><DrawingCanvas strokes={p.strokes} /></div>
+      <aside className="draw-side">
+        <div className="glass side-panel">
+          <h3>🏆 Takım puanları</h3>
+          <TeamScoreboard s={s} />
+        </div>
+        <div className="glass side-panel">
+          <h3>💬 Takım tahminleri</h3>
+          <GuessFeed s={s} compact />
+        </div>
+        <button className="btn btn-ghost btn-sm" onClick={() => c.partyAction('skip')}>
+          Turu bitir <ArrowRight size={16} />
         </button>
       </aside>
     </div>
@@ -276,6 +331,7 @@ export function VoteBreakdown({ s }: { s: GameState }) {
 
 function HostResult({ c, s }: { c: HostController; s: GameState }) {
   const p = s.party!;
+  if (p.kind === 'draw' && p.teamMode) return <HostTeamResult c={c} s={s} />;
   const last = p.kind !== 'spy' && s.index + 1 >= p.totalTurns;
   return <section className="party-result-host animate-in">
     <div className="screen-heading">
@@ -329,3 +385,46 @@ export function SpyFinalSummary({ s }: { s: GameState }) {
     </div>)}
   </div>;
 }
+
+
+function HostTeamResult({ c, s }: { c: HostController; s: GameState }) {
+  const p = s.party!;
+  const r = p.teamResult;
+  const team = r?.team ?? p.activeTeam ?? 0;
+  const d = teamDef(team);
+  const style = { '--team': d.color, '--team-soft': d.soft } as CSSProperties;
+  const last = s.index + 1 >= p.totalTurns;
+  const guesser = findPlayer(s, r?.guesserId);
+  const drawer = findPlayer(s, r?.drawerId ?? p.drawerId);
+  const solved = !!r?.guesserId;
+  return <section className="party-result-host team-result-host animate-in" style={style}>
+    <div className="screen-heading">
+      <span className="kicker">🎉 TUR ÖZETİ · ÇİZİM {p.turn} / {p.totalTurns}</span>
+      <h1>{r?.skipped ? 'Çizen oyuncunun bağlantısı koptu' : solved ? d.emoji + ' ' + d.name + ' bildi!' : 'Süre doldu!'}</h1>
+    </div>
+    <div className="party-result-layout with-drawing">
+      <div className="tv-board result-board"><DrawingCanvas strokes={p.strokes} /></div>
+      <div className="party-result-main">
+        <div className="answer-reveal glass">
+          <small>{p.answer ? p.category : 'Kelime seçilmeden tur geçildi'}</small>
+          <strong>{p.answer ?? '—'}</strong>
+        </div>
+        <div className={'team-result-card ' + (solved ? 'won' : '')}>
+          <div className="team-result-team">{d.emoji} {d.name}</div>
+          {solved ? <p>🎨 <strong>{drawer?.name}</strong> çizdi · 💡 <strong>{guesser?.name ?? 'Oyuncu'}</strong> {((r?.elapsed ?? 0) / 1000).toFixed(1)} saniyede bildi!</p>
+            : <p>{r?.skipped ? 'Sıradaki çizime geçiyoruz.' : 'Bu turda kelime bilinemedi.'}</p>}
+          <div className="team-result-points">+{formatScore(r?.points ?? 0)} <small>puan</small></div>
+        </div>
+        <TeamScoreboard s={s} />
+      </div>
+    </div>
+    <div className="screen-actions">
+      <button className="btn btn-primary btn-lg" onClick={() => c.next()}>
+        {last ? 'Podyuma geç' : 'Sıradaki Takım'} <ArrowRight size={22} />
+      </button>
+      {!last && <span className="muted small-text"><Flag size={14} /> Tur otomatik olarak devam edecek.</span>}
+    </div>
+  </section>;
+}
+
+

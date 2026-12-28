@@ -6,6 +6,8 @@ import { levels } from '../quiz/engine';
 import { sound } from '../../lib/sound';
 import { categoryLabel, emojiCategories, partySettings, spyCategories } from './common';
 import type { PartySettings } from './types';
+import { drawModeOf, teamOf, lobbyTeams, teamStartProblem, teamDef } from './teams';
+import { TeamLobbySetup } from './TeamViews';
 
 function Choices<T extends string | number>({ title, value, options, onChange, columns = 3 }: {
   title: string;
@@ -28,7 +30,10 @@ function Choices<T extends string | number>({ title, value, options, onChange, c
 
 export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }) {
   const cfg = partySettings(s.settings);
-  const online = s.players.filter(p => p.online).length;
+  const onlinePlayers = s.players.filter(p => p.online);
+  const online = onlinePlayers.length;
+  const teamMode = s.gameId === 'draw' && drawModeOf(s.settings, s.players.length) === 'team';
+  const teamProblem = teamMode ? teamStartProblem(onlinePlayers, s.settings) : null;
   const dataReady = useGameDataReady(s.gameId);
   const set = (v: Partial<PartySettings>) => {
     sound.play('click');
@@ -36,7 +41,11 @@ export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }
   };
 
   let note = '';
-  if (s.gameId === 'draw') {
+  if (s.gameId === 'draw' && teamMode) {
+    const teams = lobbyTeams(onlinePlayers, s.settings);
+    const turns = teams.length * Math.max(1, ...teams.map(t => t.length)) * cfg.drawRounds;
+    note = teamProblem ?? (online + ' oyuncu, ' + teams.length + ' takım. Takımlar sırayla çizecek; toplam ' + turns + ' çizim yapılacak.');
+  } else if (s.gameId === 'draw') {
     if (online === 1) note = 'Bu oyun en az 2 oyuncuyla daha eğlenceli. İstersen tek başına çizim denemesi yapabilirsin.';
     else if (online >= 2) note = online + ' oyuncu hazır. Herkes sırayla çizecek; toplam ' + online * cfg.drawRounds + ' çizim yapılacak.';
   } else if (s.gameId === 'agent') {
@@ -49,6 +58,7 @@ export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }
 
   return <>
     {s.gameId === 'draw' && <>
+      <TeamLobbySetup c={c} s={s} />
       <Choices title="Tur Sayısı" value={cfg.drawRounds} onChange={drawRounds => set({ drawRounds })}
         options={([1, 2, 3] as const).map(n => ({ value: n, label: n + ' tur' }))} />
       <p className="setting-note">Her oyuncu, her turda bir kez çizer.</p>
@@ -85,18 +95,21 @@ export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }
     </>}
 
     <button className="btn btn-primary btn-lg full start-btn"
-      disabled={online === 0 || c.status !== 'connected' || !dataReady}
+      disabled={online === 0 || c.status !== 'connected' || !dataReady || !!teamProblem}
       onClick={() => { sound.unlock(); c.start(); }}>
       <Play size={22} fill="currentColor" /> {s.gameId === 'draw' && online === 1 ? 'Çizim Denemesini Başlat' : 'Oyunu Başlat'}
     </button>
-    <p className="start-hint">{online === 0 ? 'Başlamak için en az bir oyuncu katılmalı.' : note}</p>
+    <p className={'start-hint ' + (teamProblem && online > 0 ? 'team-problem' : '')}>{online === 0 ? 'Başlamak için en az bir oyuncu katılmalı.' : note}</p>
   </>;
 }
 
-export function PartyPlayerSettings({ s }: { s: GameState }) {
+export function PartyPlayerSettings({ s, playerId }: { s: GameState; playerId?: string }) {
   const cfg = partySettings(s.settings);
+  const drawTeamMode = s.gameId === 'draw' && drawModeOf(s.settings, s.players.length) === 'team';
+  const myTeam = drawTeamMode && playerId ? teamOf(lobbyTeams(s.players, s.settings), playerId) : null;
   const rows: [string, string][] = s.gameId === 'draw'
     ? [
+        ['Oyun modu', drawTeamMode ? '👥 Takım (' + (cfg.drawTeamCount ?? 2) + ' takım)' : '🙋 Bireysel'],
         ['Tur sayısı', cfg.drawRounds + ' tur'],
         ['Çizim süresi', cfg.drawTime + ' saniye'],
         ['Zorluk', levels.find(l => l.id === s.settings.level)?.label ?? ''],
@@ -112,5 +125,8 @@ export function PartyPlayerSettings({ s }: { s: GameState }) {
           ['Ajan sayısı', (cfg.spyCount === 2 && s.players.filter(p => p.online).length >= 6 ? 2 : 1) + ' ajan'],
           ['İpucu turu', cfg.clueRounds + ' tur'],
         ];
-  return <>{rows.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</>;
+  return <>
+    {myTeam !== null && <div className="player-team-row"><span>Takımın</span><strong>{teamDef(myTeam).emoji} {teamDef(myTeam).name}</strong></div>}
+    {rows.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}
+  </>;
 }

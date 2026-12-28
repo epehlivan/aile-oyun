@@ -18,6 +18,8 @@ import { HostWords } from '../games/words/HostWords';
 import { WordLobbySettings } from '../games/words/Settings';
 import { wordSettings } from '../games/words/engine';
 import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
+import { isTeamDraw } from '../games/party/teams';
+import { TeamFinalRest, TeamPodium, teamFinalTitle } from '../games/party/TeamViews';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, CopyButton, FullscreenButton,
   Leaderboard, Logo, Modal, OPTIONS, Podium, QR, Reactions, SoundButton,
@@ -105,10 +107,12 @@ function HostContent({ controller: c, onExit, onConflict }: {
         <Confetti />
         <div className="screen-heading">
           <span className="kicker">🎉 İŞTE KARŞINIZDA ŞAMPİYONLAR</span>
-          <h1>{finalTitle(s)}</h1>
+          <h1>{isTeamDraw(s) ? teamFinalTitle(s) : finalTitle(s)}</h1>
         </div>
+        {isTeamDraw(s) ? <><TeamPodium s={s} /><TeamFinalRest s={s} /></> : <>
         <Podium state={s} />
         <Awards state={s} />
+        </>}
         {s.players.length > 3 && <details className="all-results">
           <summary>Tüm oyuncuların sıralaması ({s.players.length})</summary>
           <Leaderboard state={s} />

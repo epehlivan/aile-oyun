@@ -7,6 +7,8 @@ import { getGame } from '../games/registry';
 import { drawQuizQuestion, rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
 import { getUsedIds, markUsed } from './usedPool';
 import { isPartyGame } from '../games/party/common';
+import { defaultPartySettings } from '../games/party/types';
+import { drawModeOf, teamStartProblem } from '../games/party/teams';
 import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
 import { isWordGame } from '../games/words/types';
 import { applyLingoDraft, startWords, wordsAction, wordsMessage, wordsPlayerRemoved, wordsPresenceChanged, wordsTick } from '../games/words/engine';
@@ -378,7 +380,15 @@ export class HostController {
     this.commit({ ...this.state, settings: { ...this.state.settings, ...settings } });
   }
 
-  removePlayer(id: string) {
+  /** Lobby-only team setup for Çiz ve Tahmin Et team mode. */
+  setDrawTeams(teams: Record<string, number> | undefined) {
+    const s = this.state;
+    if (s.phase !== 'lobby' || s.gameId !== 'draw') return;
+    const party = { ...(s.settings.party ?? defaultPartySettings), drawTeams: teams };
+    this.commit({ ...s, settings: { ...s.settings, party } });
+  }
+
+    removePlayer(id: string) {
     const s = this.state;
     this.conn?.send('player_removed', { playerId: id });
     const next = { ...s, players: s.players.filter(p => p.playerId !== id) };
@@ -408,6 +418,7 @@ export class HostController {
       return;
     }
     if (isPartyGame(s.gameId)) {
+      if (s.gameId === 'draw' && drawModeOf(s.settings, s.players.length) === 'team' && teamStartProblem(s.players.filter(p => p.online), s.settings)) return;
       const next = startParty(s);
       if (next !== s) this.commit(next);
       return;

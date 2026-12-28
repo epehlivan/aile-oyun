@@ -9,6 +9,8 @@ import {
   partySettings, validSegment,
 } from './common';
 import type { PartyPublic, PartySecret, PartyStage } from './types';
+import { buildTeamSchedule, lobbyTeams, teamTurnPoints } from './teams';
+import { partySettings as settingsOf } from './common';
 
 type S = HostState;
 
@@ -47,18 +49,38 @@ function remember(s: S, ids: string[], poolSize: number): string[] {
   return next.slice(-Math.max(poolSize, 200));
 }
 
+function teamModeRequested(s: S, count: number): boolean {
+  const choice = settingsOf(s.settings).drawMode ?? 'auto';
+  if (choice === 'team') return true;
+  if (choice === 'solo') return false;
+  return count >= 4;
+}
+
 export function startParty(s: S): S {
   const players = s.players.filter(p => p.online).map(resetPlayer);
   if (!players.length) return s;
   const cfg = partySettings(s.settings);
   const kind = s.gameId === 'agent' ? 'spy' : s.gameId === 'draw' ? 'draw' : 'emoji';
   const order = shuffle(players.map(p => p.playerId));
-  const total = kind === 'draw' ? order.length * cfg.drawRounds : kind === 'emoji' ? cfg.emojiCount : 1;
-  const secret = { ...emptySecret(), order };
+  const teamMode = kind === 'draw' && teamModeRequested(s, s.players.length);
+  const teams = teamMode ? lobbyTeams(players, s.settings).map(t => t) : [];
+  const schedule = teamMode ? buildTeamSchedule(teams, cfg.drawRounds) : [];
+  const total = kind === 'draw'
+    ? (teamMode ? schedule.length : order.length * cfg.drawRounds)
+    : kind === 'emoji' ? cfg.emojiCount : 1;
+  const secret = { ...emptySecret(), order, schedule };
+  const pub = emptyPublic(kind);
+  if (teamMode) {
+    pub.teamMode = true;
+    pub.teams = teams;
+    pub.teamScores = teams.map(() => 0);
+    pub.activeTeam = null;
+    pub.teamResult = null;
+  }
   const base: S = {
     ...s, players, gameNumber: s.gameNumber + 1, index: 0, total,
     deck: [], answers: {}, answered: {}, question: null, reveal: null,
-    party: emptyPublic(kind), partySecret: secret,
+    party: pub, partySecret: secret,
   };
   return beginPartyRound(base, 0);
 }
@@ -68,7 +90,14 @@ export function beginPartyRound(s: S, index: number): S {
   const prev = s.party!;
   const oldSecret = s.partySecret!;
   const p = emptyPublic(prev.kind);
-  const sec = { ...emptySecret(), order: oldSecret.order };
+  const sec = { ...emptySecret(), order: oldSecret.order, schedule: oldSecret.schedule };
+  if (prev.teamMode) {
+    p.teamMode = true;
+    p.teams = prev.teams;
+    p.teamScores = prev.teamScores;
+    p.activeTeam = null;
+    p.teamResult = null;
+  }
   let participants = s.players.filter(x => x.online).map(x => x.playerId);
 
   let next: S = {
@@ -79,12 +108,19 @@ export function beginPartyRound(s: S, index: number): S {
 
   if (p.kind === 'draw') {
     const order = sec.order;
-    const drawerId = order[index % order.length];
+    let drawerId = order[index % order.length];
+    if (p.teamMode) {
+      const turn = sec.schedule?.[index];
+      if (!turn) return finishParty(next);
+      drawerId = turn.drawerId;
+      p.activeTeam = turn.team;
+      p.round = Math.floor(index / ((p.teams?.length ?? 2) * Math.max(1, ...(p.teams ?? []).map(t => t.length)))) + 1;
+    }
     p.drawerId = drawerId;
-    p.round = Math.floor(index / order.length) + 1;
+    if (!p.teamMode) p.round = Math.floor(index / order.length) + 1;
     p.totalRounds = cfg.drawRounds;
     p.turn = index + 1;
-    p.totalTurns = order.length * cfg.drawRounds;
+    p.totalTurns = p.teamMode ? (sec.schedule?.length ?? 0) : order.length * cfg.drawRounds;
 
     // Skip a drawer who has left, unless everyone is offline.
     if (!online(next, drawerId)) {
@@ -181,7 +217,12 @@ function chooseWord(s: S, choice: number): S {
     ...sec, word: selected.word, aliases: selected.aliases,
     hintOrder: hintIndices(selected.word), hintLevel: 0,
   };
-  const participants = s.players.filter(x => x.online).map(x => x.playerId);
+  let participants = s.players.filter(x => x.online).map(x => x.playerId);
+  if (p.teamMode && p.teams && p.activeTeam != null) {
+    // Only the active team's members take part in guessing this turn.
+    const members = p.teams[p.activeTeam] ?? [];
+    participants = participants.filter(id => members.includes(id));
+  }
   if (word) markUsed('draw', [word.id]);
   sound.play('go');
   return stage({
@@ -195,6 +236,38 @@ function chooseWord(s: S, choice: number): S {
   }, 'drawing', cfg.drawTime * 1000);
 }
 
+/** End a team-mode drawing turn. The first correct guess of the active team scores by speed. */
+function endTeamTurn(s: S, guesserId: string | null, skipped = false): S {
+  const p = s.party!;
+  const sec = s.partySecret!;
+  if (p.stage !== 'drawing' && p.stage !== 'choose') return s;
+  const team = p.activeTeam ?? 0;
+  const now = Date.now();
+  const elapsed = Math.max(0, Math.min(s.duration, now - s.startedAt));
+  const points = guesserId && p.stage === 'drawing' ? teamTurnPoints(elapsed, s.duration) : 0;
+  const teamScores = [...(p.teamScores ?? (p.teams ?? []).map(() => 0))];
+  teamScores[team] = (teamScores[team] ?? 0) + points;
+  const gains: Record<string, number> = {};
+  // Drawer and guesser are both credited with the team's points.
+  if (points && p.drawerId) gains[p.drawerId] = points;
+  if (points && guesserId) gains[guesserId] = points;
+  const players = s.players.map(x => gains[x.playerId]
+    ? { ...x, score: x.score + gains[x.playerId], correctCount: x.correctCount + (x.playerId === guesserId ? 1 : 0) }
+    : x);
+  const revealed = p.stage === 'drawing' && sec.word;
+  sound.play(points ? 'correct' : 'wrong');
+  return stage({
+    ...s, players,
+    party: {
+      ...p,
+      teamScores, gains,
+      teamResult: { team, drawerId: p.drawerId, guesserId, points, elapsed, skipped },
+      answer: revealed ? sec.word : null,
+      mask: revealed ? makeMask(sec.word, [...sec.word].map((_, i) => i)) : p.mask,
+    },
+  }, 'result', skipped ? 5000 : 12000);
+}
+
 function applyGains(players: Player[], gains: Record<string, number>): Player[] {
   return players.map(p => gains[p.playerId] ? { ...p, score: p.score + gains[p.playerId] } : p);
 }
@@ -202,6 +275,7 @@ function applyGains(players: Player[], gains: Record<string, number>): Player[] 
 export function endGuessRound(s: S): S {
   const p = s.party!;
   const sec = s.partySecret!;
+  if (p.kind === 'draw' && p.teamMode) return endTeamTurn(s, null);
   if (p.stage !== 'drawing' && p.stage !== 'puzzle') return s;
   const gains = { ...p.gains };
   let players = s.players;
@@ -242,7 +316,13 @@ function handleGuess(s: S, id: string, raw: unknown): S {
   const p = s.party!;
   const sec = s.partySecret!;
   if (p.stage !== 'drawing' && p.stage !== 'puzzle') return s;
-  if (id === p.drawerId || !s.participants.includes(id) || p.solved[id]) return s;
+  if (p.kind === 'draw' && p.teamMode) {
+    if (p.stage !== 'drawing' || id === p.drawerId) return s;
+  } else if (id === p.drawerId || !s.participants.includes(id) || p.solved[id]) return s;
+  if (p.kind === 'draw' && p.teamMode) {
+    const team = p.activeTeam;
+    if (team == null || !(p.teams?.[team] ?? []).includes(id)) return s;
+  }
   if (typeof raw !== 'string') return s;
   const text = raw.trim().replace(/\s+/g, ' ').slice(0, 80);
   if (!text) return s;
@@ -263,6 +343,7 @@ function handleGuess(s: S, id: string, raw: unknown): S {
       base = Math.round(1000 - 500 * (elapsed / s.duration));
     }
     const points = base + bonus;
+    if (p.kind === 'draw' && p.teamMode) return endTeamTurn(s, id);
     sound.play('correct');
     const next: S = {
       ...s,
@@ -453,9 +534,27 @@ function checkSpyCompletion(s: S): S {
   return s;
 }
 
+const DRAWER_GRACE_MS = 12000;
+
+/** Track when the team-mode drawer went offline, so a quick refresh does not skip the turn. */
+function trackDrawerPresence(s: S): S {
+  const p = s.party!;
+  const sec = s.partySecret!;
+  if (p.kind !== 'draw' || !p.teamMode || !p.drawerId) return s;
+  if (p.stage !== 'choose' && p.stage !== 'drawing') return s;
+  const gone = !online(s, p.drawerId);
+  if (gone && !sec.drawerOfflineSince) return { ...s, partySecret: { ...sec, drawerOfflineSince: Date.now() } };
+  if (!gone && sec.drawerOfflineSince) return { ...s, partySecret: { ...sec, drawerOfflineSince: 0 } };
+  return s;
+}
+
 export function partyPresenceChanged(s: S): S {
   if (s.phase !== 'party' || !s.party) return s;
   if (s.party.kind === 'spy') return checkSpyCompletion(s);
+  if (s.party.kind === 'draw' && s.party.teamMode) {
+    s = trackDrawerPresence(s);
+    return s;
+  }
   return checkGuessCompletion(s);
 }
 
@@ -570,6 +669,10 @@ export function partyAction(s: S, action: string): S {
       }
       return s;
     case 'skip':
+      if (p.kind === 'draw' && p.teamMode && p.stage === 'choose') {
+        if (s.index + 1 < p.totalTurns) return beginPartyRound(s, s.index + 1);
+        return finishParty(s);
+      }
       if (p.stage === 'choose') return chooseWord(s, 0);
       if (p.stage === 'drawing' || p.stage === 'puzzle') return endGuessRound(s);
       if (p.stage === 'voting') return resolveVotes(s);
@@ -592,6 +695,12 @@ export function partyTick(s: S, now: number): S {
   const p = s.party;
   const sec = s.partySecret;
   if (s.phase !== 'party' || !p || !sec) return s;
+
+  if (p.kind === 'draw' && p.teamMode && (p.stage === 'choose' || p.stage === 'drawing')) {
+    const tracked = trackDrawerPresence(s);
+    if (tracked !== s) return tracked;
+    if (sec.drawerOfflineSince && now - sec.drawerOfflineSince > DRAWER_GRACE_MS) return endTeamTurn(s, null, true);
+  }
 
   if ((p.stage === 'drawing' || p.stage === 'puzzle') && s.endsAt > now) {
     const elapsed = now - s.startedAt;
