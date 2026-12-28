@@ -1,11 +1,12 @@
 import { shuffle, uid } from '../../lib/utils';
+import { markUsed, pickUnusedItems } from '../../lib/usedPool';
 import { sound } from '../../lib/sound';
 import type { HostState, Player } from '../types';
 import { rankOf, resetPlayer, scoreAnswer } from '../quiz/engine';
 import { drawWords, emojiPuzzles, spyWords } from './content';
 import {
   applySegment, categoryLabel, checkGuess, hintIndices, makeMask, normalize,
-  partySettings, pickItems, validSegment,
+  partySettings, validSegment,
 } from './common';
 import type { PartyPublic, PartySecret, PartyStage } from './types';
 
@@ -59,17 +60,6 @@ export function startParty(s: S): S {
     deck: [], answers: {}, answered: {}, question: null, reveal: null,
     party: emptyPublic(kind), partySecret: secret,
   };
-  if (kind === 'emoji') {
-    const pool = emojiPuzzles.filter(p => cfg.emojiCategory === 'mixed' || p.category === cfg.emojiCategory);
-    const seen = new Set(s.seen);
-    const fresh = pool.filter(p => !seen.has(p.id));
-    let selected = shuffle(fresh).slice(0, cfg.emojiCount);
-    if (selected.length < cfg.emojiCount) {
-      selected = [...selected, ...shuffle(pool.filter(p => seen.has(p.id))).slice(0, cfg.emojiCount - selected.length)];
-    }
-    secret.order = selected.map(p => p.id);
-    base.partySecret = secret;
-  }
   return beginPartyRound(base, 0);
 }
 
@@ -103,16 +93,12 @@ export function beginPartyRound(s: S, index: number): S {
     }
 
     const pool = drawWords;
-    const seen = new Set(s.seen);
     let candidates = pool;
     if (s.settings.level === 'kids') candidates = pool.filter(w => w.difficulty === 'easy');
     if (s.settings.level === 'hard') candidates = pool.filter(w => w.difficulty === 'hard' || w.difficulty === 'medium');
-    let fresh = candidates.filter(w => !seen.has(w.id));
-    if (fresh.length < 3) {
-      fresh = candidates;
-      next = { ...next, seen: next.seen.filter(id => !id.startsWith('draw-')) };
-    }
-    const choices = pickItems(fresh, 3, [], s.settings.level === 'hard' ? 'hard' : 'family');
+    const choices = pickUnusedItems('draw', candidates, w => w.id, 3, {
+      priority: w => s.settings.level === 'hard' ? (w.difficulty === 'hard' ? 0 : 1) : 0,
+    }).picked;
     // Offer a varied set in hard mode by preferring hard words, while keeping three choices.
     sec.choices = choices.map(w => ({ word: w.word, category: w.category, aliases: w.aliases }));
     p.cards = { [drawerId]: { choices: sec.choices.map(c => c.word) } };
@@ -121,7 +107,11 @@ export function beginPartyRound(s: S, index: number): S {
   }
 
   if (p.kind === 'emoji') {
-    const puzzle = emojiPuzzles.find(x => x.id === sec.order[index]) ?? emojiPuzzles[0];
+    const pool = emojiPuzzles.filter(x => cfg.emojiCategory === 'mixed' || x.category === cfg.emojiCategory);
+    const puzzle = pickUnusedItems('emoji', pool, x => x.id, 1, { exclude: oldSecret.order }).picked[0];
+    if (!puzzle) return finishParty(next);
+    sec.order = [...oldSecret.order.slice(0, index), puzzle.id];
+    markUsed('emoji', [puzzle.id]);
     sec.word = puzzle.answer;
     sec.aliases = puzzle.acceptedAnswers;
     sec.hint = puzzle.hint;
@@ -141,9 +131,9 @@ export function beginPartyRound(s: S, index: number): S {
   // Spy game: include players who joined later at the beginning of a new round.
   if (!participants.length) participants = s.players.map(x => x.playerId);
   const pool = spyWords.filter(w => cfg.spyCategory === 'mixed' || w.category === cfg.spyCategory);
-  let fresh = pool.filter(w => !s.seen.includes(w.id));
-  if (!fresh.length) fresh = pool;
-  const chosen = shuffle(fresh)[0];
+  const chosen = pickUnusedItems('agent', pool, w => w.id, 1).picked[0];
+  if (!chosen) return finishParty(next);
+  markUsed('agent', [chosen.id]);
   const count = Math.min(cfg.spyCount, participants.length >= 6 ? 2 : 1, Math.max(1, participants.length - 1));
 
   // Give players who have not recently been spies a slightly better chance.
@@ -192,6 +182,7 @@ function chooseWord(s: S, choice: number): S {
     hintOrder: hintIndices(selected.word), hintLevel: 0,
   };
   const participants = s.players.filter(x => x.online).map(x => x.playerId);
+  if (word) markUsed('draw', [word.id]);
   sound.play('go');
   return stage({
     ...s, participants,

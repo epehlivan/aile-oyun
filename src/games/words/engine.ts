@@ -1,4 +1,5 @@
-import { shuffle, uid } from '../../lib/utils';
+import { uid } from '../../lib/utils';
+import { markUsed, pickUnusedItems } from '../../lib/usedPool';
 import { sound } from '../../lib/sound';
 import type { GameState, HostState, Player, Settings } from '../types';
 import { rankOf, resetPlayer } from '../quiz/engine';
@@ -74,10 +75,6 @@ function emptyPublic(kind: WordPublic['kind']): WordPublic {
   };
 }
 
-function preferFresh<T>(items: T[], id: (item: T) => string, seen: Set<string>): T[] {
-  return shuffle(items).sort((a, b) => Number(seen.has(id(a))) - Number(seen.has(id(b))));
-}
-
 function remember(seen: string[], ids: string[]): string[] {
   return [...seen.filter(x => !ids.includes(x)), ...ids].slice(-700);
 }
@@ -102,37 +99,23 @@ export function startWords(s: S): S {
   const players = s.players.filter(p => p.online).map(resetPlayer);
   if (!players.length) return s;
   const cfg = wordSettings(s.settings);
-  const seen = new Set(s.seen);
   const wantsElimination = s.gameId === 'lingo' && lingoModeFor(s.settings, players.length) === 'elimination';
   const elimination = wantsElimination && players.length >= 2;
   let deck: string[];
-  let ids: string[];
   let lingoRounds = 0;
   if (s.gameId === 'lingo') {
-    let pool = lingoWords;
-    if (cfg.lingoLevel === 'cocuk') pool = lingoWords.filter(w => w.tag === 'cocuk');
-    else if (cfg.lingoLevel === 'zor') pool = lingoWords.filter(w => w.tag === 'zor');
-    else pool = lingoWords.filter(w => w.tag !== 'zor');
-    const rounds = elimination ? players.length - 1 : cfg.lingoCount;
-    const needed = elimination
-      ? (players.length * (players.length + 1)) / 2 - 1
-      : rounds * players.length;
-    deck = preferFresh(pool, w => 'lingo-' + w.word, seen).slice(0, needed).map(w => w.word);
-    ids = deck.map(w => 'lingo-' + w);
-    lingoRounds = rounds;
+    // Words are drawn only when a player's turn begins.
+    deck = [];
+    lingoRounds = elimination ? players.length - 1 : cfg.lingoCount;
   } else {
-    const selected = WHEEL_LETTERS.map(letter => {
-      const pool = passaClues.filter(c => c.letter === letter && (cfg.passaSet === 'mixed' || c.set === cfg.passaSet));
-      return preferFresh(pool, c => c.id, seen)[0];
-    });
-    deck = selected.map(c => c.id);
-    ids = deck;
+    // Each letter draws its own clue when that letter is presented.
+    deck = WHEEL_LETTERS.map(() => '');
   }
   const kind = s.gameId === 'lingo' ? 'lingo' : 'passaparola';
   const base: S = {
     ...s, players, gameNumber: s.gameNumber + 1, index: 0, total: s.gameId === 'lingo' ? lingoRounds : deck.length,
     deck: [], answers: {}, answered: {}, question: null, reveal: null, participants: [],
-    party: null, partySecret: null, seen: remember(s.seen, ids),
+    party: null, partySecret: null, seen: [],
     words: {
       ...emptyPublic(kind), total: s.gameId === 'lingo' ? lingoRounds : deck.length,
       ...(elimination ? eliminationFields({
@@ -167,22 +150,18 @@ function roundBase(s: S, index: number): S {
 function drawLingoWord(s: S): { s: S; word: string } {
   const sec = s.wordsSecret!;
   const cursor = sec.cursor ?? 0;
-  if (cursor < sec.deck.length) {
-    return {
-      s: { ...s, wordsSecret: { ...sec, cursor: cursor + 1 } },
-      word: sec.deck[cursor],
-    };
-  }
   const level = wordSettings(s.settings).lingoLevel;
   const pool = lingoWords.filter(w => level === 'cocuk' ? w.tag === 'cocuk' : level === 'zor' ? w.tag === 'zor' : w.tag !== 'zor');
-  const seen = new Set(s.seen);
-  const word = preferFresh(pool, w => 'lingo-' + w.word, seen)[0].word;
+  const previous = sec.deck.slice(0, cursor);
+  const word = pickUnusedItems('lingo', pool, w => w.word, 1, { exclude: previous }).picked[0].word;
+  markUsed('lingo', [word]);
+  const deck = [...previous, word];
   return {
     word,
     s: {
       ...s,
       seen: remember(s.seen, ['lingo-' + word]),
-      wordsSecret: { ...sec, deck: [...sec.deck, word], cursor: cursor + 1 },
+      wordsSecret: { ...sec, deck, cursor: cursor + 1 },
     },
   };
 }
@@ -258,11 +237,22 @@ function endLingoTurn(s: S, reason: 'solved' | 'timeout' | 'exhausted' | 'skippe
 
 function beginLetter(s: S, index: number, pass: 1 | 2): S {
   const next = roundBase(s, index);
-  const clue = passaClues.find(c => c.id === s.wordsSecret!.deck[index])!;
+  const deck = [...s.wordsSecret!.deck];
+  let clue = passaClues.find(c => c.id === deck[index]);
+  if (!clue) {
+    const letter = WHEEL_LETTERS[index];
+    const selectedSet = wordSettings(s.settings).passaSet;
+    const pool = passaClues.filter(c => c.letter === letter);
+    clue = pickUnusedItems('passaparola', pool, c => c.id, 1, {
+      priority: c => selectedSet === 'mixed' || c.set === selectedSet ? 0 : 1,
+    }).picked[0];
+    deck[index] = clue.id;
+  }
+  markUsed('passaparola', [clue.id]);
   sound.play('go');
   return timer({
     ...next,
-    wordsSecret: { ...s.wordsSecret!, answer: clue.answer, accepted: clue.acceptedAnswers },
+    wordsSecret: { ...s.wordsSecret!, deck, answer: clue.answer, accepted: clue.acceptedAnswers },
     words: {
       ...s.words!, stage: 'playing', round: index + 1, total: 26,
       pass, letterIndex: index, first: clue.letter, clue: clue.clue,

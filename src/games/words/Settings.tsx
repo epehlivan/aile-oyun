@@ -64,7 +64,7 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
         options={passaSets.map(x => ({ value: x.id, label: x.label, emoji: x.emoji }))} />
       <Choices title="Harf Başına Süre" value={cfg.passaTime} onChange={passaTime => set({ passaTime })}
         options={([15, 20, 25] as const).map(n => ({ value: n, label: n + ' sn' }))} />
-      <p className="setting-note">Herkes aynı anda yarışır. Kimsenin bilemediği ve pas geçilen harfler, Z’den sonra ikinci turda yeniden sorulur.</p>
+      <p className="setting-note">Herkes aynı anda yarışır. Her harf için kullanılmamış ipuçları seçilir; seçtiğin sette yenileri bitince diğer setlerden devam edilir. Pas geçilen harfler, Z’den sonra ikinci turda yeniden sorulur.</p>
     </>}
     <button className="btn btn-primary btn-lg full start-btn"
       disabled={online === 0 || c.status !== 'connected'}

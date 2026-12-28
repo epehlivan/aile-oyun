@@ -8,3 +8,4 @@ import './games/words/words.css';
 import './upgrades.css';
 
 import './games/words/lingo-tv.css';
+import './pools.css';

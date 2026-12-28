@@ -3,7 +3,8 @@ import { AVATARS, REACTIONS, load, save, uid } from './utils';
 import { sound } from './sound';
 import { defaultSettings, type GameState, type HostState, type Player, type Settings } from '../games/types';
 import { getGame } from '../games/registry';
-import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
+import { drawQuizQuestion, rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
+import { getUsedIds, markUsed } from './usedPool';
 import { isPartyGame } from '../games/party/common';
 import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
 import { isWordGame } from '../games/words/types';
@@ -356,24 +357,28 @@ export class HostController {
     }
     const players = s.players.filter(p => p.online).map(resetPlayer);
     if (!players.length) return;
-    let deck = this.engine().prepare(s.settings, s.seen);
-    const unseen = deck.filter(q => !s.seen.includes(q.id));
-    let seen = s.seen;
-    if (unseen.length < deck.length && s.seen.length > 0) {
-      // Start a fresh cycle when most questions have already been used.
-      seen = [];
-      deck = this.engine().prepare(s.settings, []);
-    }
+    const deck = this.engine().prepare(s.settings, []);
     this.state = {
       ...s, players, deck, gameNumber: s.gameNumber + 1,
-      total: deck.length, seen: [...seen, ...deck.map(q => q.id)],
+      total: deck.length, seen: [],
     };
     this.beginRound(0);
   }
 
   private beginRound(index: number) {
-    const s = this.state;
-    const q = s.deck[index];
+    let s = this.state;
+    let q = s.deck[index];
+    const used = getUsedIds('quiz');
+    if (used.has(q.id)) {
+      const previous = s.deck.slice(0, index).map(item => item.id);
+      const replacement = drawQuizQuestion(s.settings, [...previous, ...s.deck.slice(index + 1).map(item => item.id)]);
+      if (replacement && !used.has(replacement.id)) {
+        const deck = [...s.deck];
+        deck[index] = replacement;
+        s = { ...s, deck };
+        q = replacement;
+      }
+    }
     const now = Date.now();
     const duration = this.engine().prepareMs;
     this.commit({
@@ -399,6 +404,7 @@ export class HostController {
     const now = Date.now();
     const duration = this.engine().answerMs;
     sound.play('go');
+    markUsed('quiz', [q.id]);
     this.commit({
       ...s,
       phase: 'question',

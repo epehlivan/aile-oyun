@@ -1,4 +1,6 @@
-export type CategoryId = 'nature' | 'science' | 'general' | 'kids' | 'daily';
+import { extraQuestions } from './extraQuestions';
+
+export type CategoryId = 'nature' | 'science' | 'general' | 'kids' | 'daily' | 'geography' | 'history';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
 export interface Question {
@@ -131,5 +133,6 @@ export const questions: Question[] = [
   {"id":"daily-21","category":"daily","difficulty":"medium","text":"Bir hafta kaç saattir?","options":["168","120","144","192"],"correct":0,"fact":"7 gün × 24 saat = 168 saat."},
   {"id":"daily-22","category":"daily","difficulty":"easy","text":"Aşağıdaki sporlardan hangisinde topa çoğunlukla raketle vurulur?","options":["Badminton","Hentbol","Rugby","Beyzbol"],"correct":0,"fact":"Badminton, raket ve tüylü topla oynanır."},
   {"id":"daily-23","category":"daily","difficulty":"medium","text":"Baklavasıyla ünlü, UNESCO gastronomi şehri olan ilimiz hangisidir?","options":["Gaziantep","Samsun","Eskişehir","Kars"],"correct":0,"fact":"Gaziantep, baklavasıyla ünlüdür ve UNESCO Yaratıcı Şehirler Ağı'na gastronomi alanında katılmıştır."},
-  {"id":"daily-24","category":"daily","difficulty":"medium","text":"Güreşte rakibin iki omzunu aynı anda mindere getirerek kazanmaya ne denir?","options":["Tuş","Mat","Nakavt","Sayı"],"correct":0,"fact":"Güreşte tuş, karşılaşmayı doğrudan kazandırır."}
+  {"id":"daily-24","category":"daily","difficulty":"medium","text":"Güreşte rakibin iki omzunu aynı anda mindere getirerek kazanmaya ne denir?","options":["Tuş","Mat","Nakavt","Sayı"],"correct":0,"fact":"Güreşte tuş, karşılaşmayı doğrudan kazandırır."},
+  ...extraQuestions,
 ];

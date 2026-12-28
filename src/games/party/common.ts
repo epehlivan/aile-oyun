@@ -9,6 +9,8 @@ export const emojiCategories = [
   { id: 'food', label: 'Yemek & İçecek', emoji: '🍕' },
   { id: 'idioms', label: 'Deyimler & Atasözleri', emoji: '💬' },
   { id: 'places', label: 'Yerler & Nesneler', emoji: '🏠' },
+  { id: 'jobs', label: 'Meslekler', emoji: '👩‍⚕️' },
+  { id: 'sports', label: 'Spor & Oyun', emoji: '⚽' },
 ];
 
 export const spyCategories = [
@@ -19,6 +21,8 @@ export const spyCategories = [
   { id: 'jobs', label: 'Meslekler', emoji: '👩‍⚕️' },
   { id: 'objects', label: 'Eşyalar', emoji: '🎒' },
   { id: 'vacation', label: 'Doğa & Tatil', emoji: '🏖️' },
+  { id: 'sports', label: 'Spor & Hobi', emoji: '⚽' },
+  { id: 'tech', label: 'Araçlar & Teknoloji', emoji: '🚀' },
 ];
 
 export function categoryLabel(kind: 'emoji' | 'spy', id: string) {

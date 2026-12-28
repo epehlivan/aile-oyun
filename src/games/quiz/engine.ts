@@ -1,4 +1,5 @@
 import { shuffle } from '../../lib/utils';
+import { getUsedIds, pickUnusedItems } from '../../lib/usedPool';
 import type { GameEngine, Player, Settings } from '../types';
 import { questions, type CategoryId, type Difficulty, type Question } from './questions';
 
@@ -7,6 +8,8 @@ export const categories: { id: CategoryId | 'mixed'; label: string; emoji: strin
   { id: 'nature', label: 'Hayvanlar & Doğa', emoji: '🌿' },
   { id: 'science', label: 'Bilim & Uzay', emoji: '🚀' },
   { id: 'general', label: 'Genel Kültür', emoji: '🌍' },
+  { id: 'geography', label: 'Türkiye & Coğrafya', emoji: '🗺️' },
+  { id: 'history', label: 'Tarih & Kültür', emoji: '🏛️' },
   { id: 'kids', label: 'Çocuklar & Çizgi Film', emoji: '🧸' },
   { id: 'daily', label: 'Spor & Günlük Hayat', emoji: '⚽' },
 ];
@@ -36,47 +39,63 @@ export const quizEngine: GameEngine = {
   answerMs: 20000,
   prepare(settings, seen) {
     const pool = questions.filter(q => settings.category === 'mixed' || q.category === settings.category);
-    const seenSet = new Set(seen);
-    const ranked = shuffle(pool).sort((a, b) => {
-      const pa = priority(a, settings.level);
-      const pb = priority(b, settings.level);
-      if (pa !== pb) return pa - pb;
-      return Number(seenSet.has(a.id)) - Number(seenSet.has(b.id));
-    });
-
-    let selected: Question[];
-    if (settings.category === 'mixed') {
-      selected = [];
-      const remaining = [...ranked];
-      const counts: Record<string, number> = {};
-      while (selected.length < settings.count && remaining.length) {
-        const bestPriority = priority(remaining[0], settings.level);
-        let best = 0;
-        let bestScore = Infinity;
-        for (let i = 0; i < remaining.length; i++) {
-          const q = remaining[i];
-          if (priority(q, settings.level) !== bestPriority) break;
-          const score = (seenSet.has(q.id) ? 100 : 0) + (counts[q.category] ?? 0);
-          if (score < bestScore) {
-            best = i;
-            bestScore = score;
-          }
-        }
-        const [q] = remaining.splice(best, 1);
-        counts[q.category] = (counts[q.category] ?? 0) + 1;
-        selected.push(q);
-      }
-    } else {
-      selected = ranked.slice(0, settings.count);
-    }
-
-    return shuffle(selected).map(q => {
-      const correctText = q.options[q.correct];
-      const options = shuffle(q.options) as Question['options'];
-      return { ...q, options, correct: options.indexOf(correctText) };
-    });
+    return shuffle(selectQuiz(pool, settings, seen)).map(shuffledQuestion);
   },
 };
+
+function shuffledQuestion(q: Question): Question {
+  const correctText = q.options[q.correct];
+  const options = shuffle(q.options) as Question['options'];
+  return { ...q, options, correct: options.indexOf(correctText) };
+}
+
+function selectQuiz(pool: Question[], settings: Settings, excluded: string[]): Question[] {
+  const used = getUsedIds('quiz');
+  const exclude = new Set(excluded);
+  const selected: Question[] = [];
+  const counts: Record<string, number> = {};
+  const remaining = shuffle(pool);
+  while (selected.length < settings.count && remaining.length) {
+    let best = -1;
+    let bestScore: number[] | null = null;
+    for (let i = 0; i < remaining.length; i++) {
+      const q = remaining[i];
+      const score = [
+        Number(exclude.has(q.id)),
+        Number(used.has(q.id)),
+        priority(q, settings.level),
+        settings.category === 'mixed' ? (counts[q.category] ?? 0) : 0,
+      ];
+      if (!bestScore || compare(score, bestScore) < 0) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    const [q] = remaining.splice(best, 1);
+    counts[q.category] = (counts[q.category] ?? 0) + 1;
+    selected.push(q);
+  }
+  return selected;
+}
+
+function compare(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+export function drawQuizQuestion(settings: Settings, excluded: string[]): Question | undefined {
+  const pool = questions.filter(q => settings.category === 'mixed' || q.category === settings.category);
+  const used = getUsedIds('quiz');
+  const exclude = new Set(excluded);
+  const available = pool.filter(q => !exclude.has(q.id));
+  const candidates = available.length ? available : pool;
+  const fresh = candidates.filter(q => !used.has(q.id));
+  const source = fresh.length ? fresh : candidates;
+  const picked = pickUnusedItems('quiz', source, q => q.id, 1, { priority: q => priority(q, settings.level) }).picked[0];
+  return picked ? shuffledQuestion(picked) : undefined;
+}
 
 export function scoreAnswer(correct: boolean, elapsed: number, duration: number, previousStreak: number) {
   if (!correct) return { base: 0, bonus: 0, points: 0, streak: 0 };

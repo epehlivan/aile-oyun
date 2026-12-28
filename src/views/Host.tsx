@@ -9,6 +9,7 @@ import { sound } from '../lib/sound';
 import { getGame } from '../games/registry';
 import { categories, categoryInfo, difficultyLabel, levels, sortedPlayers } from '../games/quiz/engine';
 import type { GameState, Settings } from '../games/types';
+import { LobbyPoolStatus } from '../components/PoolStatus';
 import { isPartyGame, partySettings } from '../games/party/common';
 import { HostParty } from '../games/party/HostParty';
 import { PartyLobbySettings } from '../games/party/Settings';
@@ -219,6 +220,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
 
       <aside className="settings-panel glass">
         <div className="panel-heading"><h2><Settings2 size={22} /> Oyun ayarları</h2></div>
+        <LobbyPoolStatus key={s.gameId} gameId={s.gameId} />
         {isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
         <div className="setting-group">
           <h3>Kategori</h3>

@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Clock3, Monitor, Smartphone, Sparkles, Users,
 import { games, type GameDefinition } from '../games/registry';
 import { Logo, Modal, SoundButton } from '../components/ui';
 import { sound } from '../lib/sound';
+import { GlobalPoolReset, PoolBadge } from '../components/PoolStatus';
 
 export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) => void; onJoin: () => void }) {
   const [soon, setSoon] = useState<GameDefinition | null>(null);
@@ -47,7 +48,7 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
       <section className="games-section" id="oyunlar">
         <div className="section-heading">
           <div><span className="kicker">EĞLENCENİ SEÇ</span><h2>Bugün ne oynuyoruz?</h2></div>
-          <span className="section-aside">Bir oyun seç, aileyi davet et.</span>
+          <GlobalPoolReset />
         </div>
         <div className="game-grid">
           {games.map((g, i) => <button key={g.id}
@@ -73,6 +74,7 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
               <h3>{g.title}</h3>
               <p>{g.description}</p>
               <div className="game-meta"><span><Users size={15} />{g.players}</span><span>{g.duration}</span></div>
+              <PoolBadge gameId={g.id} />
               <div className="game-cta">
                 <span>{g.available ? 'Oda oluştur' : 'Çok yakında burada'}</span>
                 <span className="round-arrow">{g.available ? <ArrowUpRight size={20} /> : <Clock3 size={17} />}</span>

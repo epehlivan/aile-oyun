@@ -1,3 +1,4 @@
+import { extraPassa } from './extraPassa';
 import { normalize } from '../party/common';
 
 export const WHEEL_LETTERS = Array.from('ABCÇDEFGHİKLMNOÖPRSŞTUÜVYZ');
@@ -109,7 +110,7 @@ export const passaSets: { id: PassaSet | 'mixed'; label: string; emoji: string }
   { id: 'gunluk', label: 'Günlük Hayat', emoji: '🏠' },
 ];
 
-export const passaClues: PassaClue[] = (
+const originalPassaClues: PassaClue[] = (
   [['genel', genel], ['cocuk', cocuk], ['gunluk', gunluk]] as const
 ).flatMap(([set, entries]) => entries.map(([letter, clue, answer, accepted]) => ({
   id: 'passa-' + set + '-' + letter,
@@ -119,6 +120,8 @@ export const passaClues: PassaClue[] = (
   answer,
   acceptedAnswers: accepted ?? [],
 })));
+
+export const passaClues: PassaClue[] = [...originalPassaClues, ...extraPassa];
 
 export function matchesPassa(guess: string, clue: Pick<PassaClue, 'answer' | 'acceptedAnswers'>): boolean {
   const g = normalize(guess).replace(/ /g, '');
