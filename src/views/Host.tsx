@@ -9,7 +9,7 @@ import { sound } from '../lib/sound';
 import { getGame } from '../games/registry';
 import { categories, categoryInfo, difficultyLabel, levels, sortedPlayers } from '../games/quiz/engine';
 import type { GameState, Settings } from '../games/types';
-import { LobbyPoolStatus } from '../components/PoolStatus';
+import { GameDataStatus, LobbyPoolStatus, useGameDataReady } from '../components/PoolStatus';
 import { isPartyGame, partySettings } from '../games/party/common';
 import { HostParty } from '../games/party/HostParty';
 import { PartyLobbySettings } from '../games/party/Settings';
@@ -82,6 +82,7 @@ function HostContent({ controller: c, onExit, onConflict }: {
     </header>
 
     <main className="host-main">
+      {s.phase !== 'lobby' && <GameDataStatus gameId={s.gameId} />}
       {s.phase === 'lobby' && <HostLobby c={c} s={s} />}
       {words && s.phase === 'party' && <HostWords c={c} s={s} />}
       {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <HostParty c={c} s={s} />}
@@ -160,6 +161,7 @@ export function finalTitle(s: GameState) {
 }
 
 function HostLobby({ c, s }: { c: HostController; s: GameState }) {
+  const dataReady = useGameDataReady(s.gameId);
   const game = getGame(s.gameId);
   const online = s.players.filter(p => p.online).length;
   const set = (v: Partial<Settings>) => { sound.play('click'); c.updateSettings(v); };
@@ -221,6 +223,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
       <aside className="settings-panel glass">
         <div className="panel-heading"><h2><Settings2 size={22} /> Oyun ayarları</h2></div>
         <LobbyPoolStatus key={s.gameId} gameId={s.gameId} />
+        <GameDataStatus gameId={s.gameId} />
         {isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
         <div className="setting-group">
           <h3>Kategori</h3>
@@ -256,7 +259,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
           </div>
         </div>
         <button className="btn btn-primary btn-lg full start-btn"
-          disabled={online === 0 || c.status !== 'connected'}
+          disabled={online === 0 || c.status !== 'connected' || !dataReady}
           onClick={() => { sound.unlock(); c.start(); }}>
           <Play size={22} fill="currentColor" /> Yarışmayı Başlat
         </button>

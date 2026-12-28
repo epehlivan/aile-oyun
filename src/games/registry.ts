@@ -1,9 +1,6 @@
+import { POOL_TOTALS } from './pools';
 import type { GameEngine } from './types';
 import { quizEngine } from './quiz/engine';
-import { questions } from './quiz/questions';
-import { drawWords, emojiPuzzles, spyWords } from './party/content';
-import { lingoWords } from './words/lingoWords';
-import { passaClues } from './words/passaparolaClues';
 
 export interface HowToPlay {
   summary: string;
@@ -45,7 +42,7 @@ export const games: GameDefinition[] = [
     theme: 'violet',
     available: true,
     players: '1–16 oyuncu',
-    duration: questions.length + ' eğlenceli soru',
+    duration: POOL_TOTALS.quiz + ' eğlenceli soru',
     engine: quizEngine,
   },
   {
@@ -67,7 +64,7 @@ export const games: GameDefinition[] = [
     theme: 'pink',
     available: true,
     players: '2–16 oyuncu',
-    duration: drawWords.length + ' çizilecek kelime',
+    duration: POOL_TOTALS.draw + ' çizilecek kelime',
   },
   {
     id: 'emoji',
@@ -87,7 +84,7 @@ export const games: GameDefinition[] = [
     theme: 'cyan',
     available: true,
     players: '1+ oyuncu',
-    duration: emojiPuzzles.length + ' emoji bulmacası',
+    duration: POOL_TOTALS.emoji + ' emoji bulmacası',
   },
   {
     id: 'agent',
@@ -108,7 +105,7 @@ export const games: GameDefinition[] = [
     theme: 'orange',
     available: true,
     players: '3+ oyuncu',
-    duration: spyWords.length + ' gizli kelime',
+    duration: POOL_TOTALS.agent + ' gizli kelime',
   },
   {
     id: 'lingo',
@@ -130,7 +127,7 @@ export const games: GameDefinition[] = [
     theme: 'emerald',
     available: true,
     players: '1+ oyuncu',
-    duration: lingoWords.length + ' gizli kelime',
+    duration: POOL_TOTALS.lingo + ' gizli kelime',
   },
   {
     id: 'passaparola',
@@ -151,7 +148,7 @@ export const games: GameDefinition[] = [
     theme: 'royal',
     available: true,
     players: '1+ oyuncu',
-    duration: passaClues.length + ' harf sorusu',
+    duration: POOL_TOTALS.passaparola + ' harf sorusu',
   },
 ];
 

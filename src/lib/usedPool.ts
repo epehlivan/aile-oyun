@@ -69,7 +69,9 @@ export function resetAllUsed(): void {
   notify();
 }
 
-export function getPoolStats(gameId: string, allIds: string[]): { total: number; used: number; remaining: number } {
+export interface PoolStats { total: number; used: number; remaining: number }
+
+export function getPoolStats(gameId: string, allIds: string[]): PoolStats {
   const usedIds = getUsedIds(gameId);
   const unique = [...new Set(allIds)];
   const used = unique.filter(id => usedIds.has(id)).length;

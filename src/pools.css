@@ -54,3 +54,7 @@
   .games-section .section-heading { align-items: flex-start; flex-direction: column; }
   .global-pool-reset { justify-content: flex-start; }
 }
+
+.pool-loading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; font-size: 13px; color: #e9ddff; }
+.pool-spinner { display: inline-block; vertical-align: -3px; margin-right: 6px; animation: pool-spin 1s linear infinite; }
+@keyframes pool-spin { to { transform: rotate(360deg); } }

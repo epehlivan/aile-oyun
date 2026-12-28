@@ -1,3 +1,4 @@
+import { isDataGame, isGameDataLoaded, loadGameData, subscribeGameData } from './dataLoader';
 import { RoomConnection, type ConnectionStatus, type PresenceEntry } from './connection';
 import { AVATARS, REACTIONS, load, save, uid } from './utils';
 import { sound } from './sound';
@@ -60,6 +61,8 @@ export class HostController {
   private presenceSeen = false;
   private checkConflict = false;
   private version = 0;
+  private unsubscribeData: (() => void) | undefined;
+  private disposed = false;
   snapshotVersion = 0;
 
   constructor(code: string) {
@@ -84,6 +87,16 @@ export class HostController {
 
   connect() {
     const s = this.state;
+    this.disposed = false;
+    this.unsubscribeData = subscribeGameData(() => {
+      if (this.pendingPresence && isGameDataLoaded(this.state.gameId) && !this.disposed) {
+        const pending = this.pendingPresence;
+        this.pendingPresence = null;
+        this.presence(pending);
+      }
+      this.emit();
+    });
+    this.ensureData();
     this.conn = new RoomConnection(s.code, 'host:' + this.hostId,
       { role: 'host', hostId: this.hostId }, {
         onMessage: (event, payload) => this.receive(event, payload),
@@ -97,6 +110,9 @@ export class HostController {
   }
 
   dispose() {
+    this.disposed = true;
+    this.unsubscribeData?.();
+    this.unsubscribeData = undefined;
     window.clearInterval(this.timer);
     window.clearTimeout(this.syncTimer);
     if (this.drawingSaveTimer) {
@@ -130,7 +146,19 @@ export class HostController {
     }, 300);
   }
 
+  ensureData(): void {
+    const id = this.state.gameId;
+    if (isDataGame(id) && !isGameDataLoaded(id)) void loadGameData(id).catch(() => {});
+  }
+
+  private dataReady(): boolean {
+    if (isGameDataLoaded(this.state.gameId)) return true;
+    this.ensureData();
+    return false;
+  }
+
   partyAction(action: string) {
+    if (!this.dataReady()) return;
     const next = isWordGame(this.state.gameId) ? wordsAction(this.state, action) : partyAction(this.state, action);
     if (next !== this.state) this.commit(next);
   }
@@ -147,8 +175,20 @@ export class HostController {
     this.conn?.send('state_sync', { ...publicState(this.state), sentAt: Date.now(), hostId: this.hostId });
   }
 
+  private pendingPresence: PresenceEntry[] | null = null;
+
   private presence(entries: PresenceEntry[]) {
     if (this.state.phase === 'closed') return;
+    if (!isGameDataLoaded(this.state.gameId)) {
+      this.pendingPresence = entries;
+      const id = this.state.gameId;
+      if (isDataGame(id)) void loadGameData(id).then(() => {
+        const pending = this.pendingPresence;
+        this.pendingPresence = null;
+        if (pending && !this.disposed) this.presence(pending);
+      }).catch(() => {});
+      return;
+    }
     const otherHost = entries.some(e => e.role === 'host' && e.hostId && e.hostId !== this.hostId);
     if (otherHost && this.checkConflict && !this.presenceSeen && this.state.players.length === 0 && this.state.gameNumber === 0) {
       this.conflict = true;
@@ -172,6 +212,10 @@ export class HostController {
 
   private receive(event: string, payload: any) {
     if (!payload || typeof payload !== 'object' || this.conflict) return;
+    if (!isGameDataLoaded(this.state.gameId) && !['player_join', 'request_state', 'reaction', 'player_leave'].includes(event)) {
+      this.ensureData();
+      return;
+    }
     const s = this.state;
     if (s.phase === 'closed') {
       if (event === 'request_state' || event === 'player_join') this.broadcast();
@@ -342,9 +386,22 @@ export class HostController {
     this.checkAllAnswered();
   }
 
+  private pendingStart = false;
+
   start() {
     const s = this.state;
     if (s.phase !== 'lobby') return;
+    if (!isGameDataLoaded(s.gameId)) {
+      const id = s.gameId;
+      if (isDataGame(id) && !this.pendingStart) {
+        this.pendingStart = true;
+        void loadGameData(id).then(() => {
+          this.pendingStart = false;
+          if (!this.disposed && this.state.phase === 'lobby') this.start();
+        }).catch(() => { this.pendingStart = false; });
+      }
+      return;
+    }
     if (isWordGame(s.gameId)) {
       const next = startWords(s);
       if (next !== s) this.commit(next);
@@ -465,6 +522,7 @@ export class HostController {
   }
 
   next() {
+    if (!this.dataReady()) return;
     const s = this.state;
     if (isPartyGame(s.gameId) || isWordGame(s.gameId)) {
       this.partyAction('next');
@@ -509,6 +567,10 @@ export class HostController {
   private tick() {
     const s = this.state;
     if (s.phase === 'closed' || this.conflict) return;
+    if (!isGameDataLoaded(s.gameId)) {
+      if (Date.now() - this.lastHeartbeat > 10000) this.broadcast();
+      return;
+    }
     const now = Date.now();
 
     if (isWordGame(s.gameId)) {

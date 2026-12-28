@@ -1,3 +1,4 @@
+import { useGameDataReady } from '../../components/PoolStatus';
 import { Play } from 'lucide-react';
 import type { HostController } from '../../lib/host';
 import type { GameState } from '../types';
@@ -28,6 +29,7 @@ function Choices<T extends string | number>({ title, value, options, onChange, c
 export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }) {
   const cfg = partySettings(s.settings);
   const online = s.players.filter(p => p.online).length;
+  const dataReady = useGameDataReady(s.gameId);
   const set = (v: Partial<PartySettings>) => {
     sound.play('click');
     c.updateSettings({ party: { ...cfg, ...v } });
@@ -83,7 +85,7 @@ export function PartyLobbySettings({ c, s }: { c: HostController; s: GameState }
     </>}
 
     <button className="btn btn-primary btn-lg full start-btn"
-      disabled={online === 0 || c.status !== 'connected'}
+      disabled={online === 0 || c.status !== 'connected' || !dataReady}
       onClick={() => { sound.unlock(); c.start(); }}>
       <Play size={22} fill="currentColor" /> {s.gameId === 'draw' && online === 1 ? 'Çizim Denemesini Başlat' : 'Oyunu Başlat'}
     </button>

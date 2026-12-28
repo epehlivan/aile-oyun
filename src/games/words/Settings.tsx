@@ -1,3 +1,4 @@
+import { useGameDataReady } from '../../components/PoolStatus';
 import { Play } from 'lucide-react';
 import type { HostController } from '../../lib/host';
 import { sound } from '../../lib/sound';
@@ -34,6 +35,7 @@ function Choices<T extends string | number>({ title, value, options, onChange, c
 export function WordLobbySettings({ c, s }: { c: HostController; s: GameState }) {
   const cfg = wordSettings(s.settings);
   const online = s.players.filter(p => p.online).length;
+  const dataReady = useGameDataReady(s.gameId);
   const mode = lingoModeFor(s.settings, online);
   const set = (v: Partial<WordSettings>) => {
     sound.play('click');
@@ -67,7 +69,7 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
       <p className="setting-note">Herkes aynı anda yarışır. Her harf için kullanılmamış ipuçları seçilir; seçtiğin sette yenileri bitince diğer setlerden devam edilir. Pas geçilen harfler, Z’den sonra ikinci turda yeniden sorulur.</p>
     </>}
     <button className="btn btn-primary btn-lg full start-btn"
-      disabled={online === 0 || c.status !== 'connected'}
+      disabled={online === 0 || c.status !== 'connected' || !dataReady}
       onClick={() => { sound.unlock(); c.start(); }}>
       <Play size={22} fill="currentColor" /> Oyunu Başlat
     </button>
