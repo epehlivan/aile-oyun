@@ -11,9 +11,11 @@ import { isWordGame } from '../games/words/types';
 import { PlayerWords } from '../games/words/PlayerWords';
 import { WordPlayerSettings } from '../games/words/Settings';
 import { categoryInfo, difficultyLabel, levels, rankOf } from '../games/quiz/engine';
+import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
+import { eliminationPlayers } from '../games/words/ranking';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, Leaderboard, Logo, Modal,
-  OPTIONS, Podium, Timer, useRemaining,
+  OPTIONS, Podium, SoundButton, Timer, useRemaining,
 } from '../components/ui';
 
 export function PlayerView({ session, onLeave, onRetry }: {
@@ -86,7 +88,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
   }
 
   const game = getGame(s.gameId);
-  const rank = rankOf(s.players, id);
+  const finalOrder = s.phase === 'final' ? eliminationPlayers(s) : null;
+  const rank = finalOrder ? finalOrder.findIndex(p => p.playerId === id) + 1 : rankOf(s.players, id);
   const q = s.question;
   const selected = s.answered[id] ?? (c.pendingAnswer?.roundId === s.roundId ? c.pendingAnswer.choice : undefined);
   const participating = s.participants.includes(id);
@@ -107,6 +110,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
       </div>
       <div className="player-header-right">
         {s.phase !== 'lobby' && <span className="player-score"><Trophy size={15} />{formatScore(me.score)}</span>}
+        {['prepare', 'question', 'reveal', 'scoreboard', 'party'].includes(s.phase) && <HowToPlayButton gameId={s.gameId} compact />}
+        {isWordGame(s.gameId) && s.gameId === 'lingo' && s.phase !== 'lobby' && <span className="player-sound"><SoundButton /></span>}
         <button className="icon-btn small" aria-label="Odadan ayrıl" onClick={() => setConfirmLeave(true)}><LogOut size={18} /></button>
       </div>
     </header>
@@ -128,6 +133,7 @@ function PlayerContent({ c, onLeave, onRetry }: {
           <div><span>Soru sayısı</span><strong>{s.settings.count} soru</strong></div>
           </>}
         </div>
+        <HowToPlayCard gameId={s.gameId} compact />
         <div className="player-friends">
           <div className="avatar-stack">
             {s.players.slice(0, 8).map(p => <Avatar key={p.playerId} player={p} size="sm" />)}

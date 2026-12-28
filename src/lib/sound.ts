@@ -1,6 +1,6 @@
 import { load, save } from './utils';
 
-type SoundName = 'join' | 'tick' | 'go' | 'lock' | 'correct' | 'wrong' | 'victory' | 'click' | 'reaction';
+type SoundName = 'join' | 'tick' | 'go' | 'lock' | 'correct' | 'wrong' | 'victory' | 'click' | 'reaction' | 'eliminate' | 'chime';
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -52,6 +52,35 @@ class SoundEngine {
     osc.stop(t + duration + 0.03);
   }
 
+  lingoTile(mark: 'green' | 'yellow' | 'gray', index: number) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    try {
+      if (mark === 'green') {
+        const notes = [523.25, 587.33, 659.25, 783.99, 880];
+        const f = notes[Math.max(0, Math.min(notes.length - 1, index))];
+        this.tone(f, 0, 0.28, 'triangle', 0.11);
+        this.tone(f * 2, 0.025, 0.22, 'sine', 0.035);
+      } else if (mark === 'yellow') {
+        this.tone(440, 0, 0.25, 'sine', 0.1);
+        this.tone(554.37, 0, 0.16, 'sine', 0.025);
+      } else {
+        this.tone(165, 0, 0.12, 'sine', 0.075, 125);
+      }
+    } catch { /* Audio is optional. */ }
+  }
+
+  lingoFanfare() {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    try {
+      [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, i * 0.09, 0.22, 'triangle', 0.09));
+      [523.25, 659.25, 783.99, 1046.5].forEach(f => this.tone(f, 0.3, 0.85, 'triangle', 0.065));
+    } catch { /* Audio is optional. */ }
+  }
+
   play(name: SoundName) {
     if (this.muted) return;
     this.unlock();
@@ -86,6 +115,12 @@ class SoundEngine {
           [523.25, 659.25, 783.99, 1046.5].forEach(f => this.tone(f, 0.85, 1.1, 'sine', 0.08));
           break;
         }
+        case 'eliminate':
+          [392, 349.23, 293.66, 261.63].forEach((f, i) => this.tone(f, i * 0.16, 0.4, 'triangle', 0.09));
+          break;
+        case 'chime':
+          [784, 1046.5, 1318.5].forEach((f, i) => this.tone(f, i * 0.065, 0.25, 'sine', 0.11));
+          break;
         case 'click':
           this.tone(480, 0, 0.07, 'sine', 0.06, 620);
           break;

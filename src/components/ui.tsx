@@ -7,6 +7,7 @@ import type { ConnectionStatus } from '../lib/connection';
 import type { FloatingReaction } from '../lib/host';
 import type { GameState, Player } from '../games/types';
 import { awardsFor, rankOf, sortedPlayers } from '../games/quiz/engine';
+import { eliminationPlayers, isLingoEliminated } from '../games/words/ranking';
 
 export const OPTIONS = [
   { shape: '▲', color: 'red', label: 'Kırmızı üçgen' },
@@ -226,12 +227,13 @@ export function Confetti() {
 }
 
 export function Leaderboard({ state, me, limit }: { state: GameState; me?: string; limit?: number }) {
-  const players = sortedPlayers(state.players);
+  const finalOrder = state.phase === 'final' ? eliminationPlayers(state) : null;
+  const players = finalOrder ?? sortedPlayers(state.players);
   const shown = limit ? players.slice(0, limit) : players;
   const max = Math.max(1, ...players.map(p => p.score));
   return <div className="leaderboard">
     {shown.map((p, i) => {
-      const rank = rankOf(state.players, p.playerId);
+      const rank = finalOrder ? i + 1 : rankOf(state.players, p.playerId);
       const previous = state.previousRanks[p.playerId];
       const gained = state.reveal?.results[p.playerId]?.points ?? 0;
       return <div key={p.playerId} className={'leader-row ' + (p.playerId === me ? 'me ' : '') + (rank === 1 ? 'first' : '')}
@@ -241,6 +243,7 @@ export function Leaderboard({ state, me, limit }: { state: GameState; me?: strin
         <div className="leader-info">
           <div className="leader-name">
             <strong>{p.name}{p.playerId === me ? ' (sen)' : ''}</strong>
+            {isLingoEliminated(state, p.playerId) && <span className="lg-eliminated-tag">Elendi</span>}
             {p.streak >= 2 && <span className="streak">🔥 {p.streak}</span>}
             {previous && previous > rank && <span className="rank-up">↑ {previous - rank}</span>}
           </div>
@@ -254,12 +257,13 @@ export function Leaderboard({ state, me, limit }: { state: GameState; me?: strin
 }
 
 export function Podium({ state, compact = false }: { state: GameState; compact?: boolean }) {
-  const top = sortedPlayers(state.players).slice(0, 3);
+  const finalOrder = state.phase === 'final' ? eliminationPlayers(state) : null;
+  const top = (finalOrder ?? sortedPlayers(state.players)).slice(0, 3);
   const order = top.length === 1 ? [0] : top.length === 2 ? [1, 0] : [1, 0, 2];
   return <div className={'podium ' + (compact ? 'compact' : '')}>
     {order.map(i => {
       const p = top[i];
-      const rank = rankOf(state.players, p.playerId);
+      const rank = finalOrder ? i + 1 : rankOf(state.players, p.playerId);
       return <div className={'podium-item place-' + (i + 1)} key={p.playerId}>
         {i === 0 && <div className="crown">👑</div>}
         <Avatar player={p} size={compact ? 'lg' : 'xl'} />

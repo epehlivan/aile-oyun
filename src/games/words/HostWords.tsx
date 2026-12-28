@@ -6,13 +6,11 @@ import type { GameState } from '../types';
 import { lingoLevels } from './Settings';
 import { wordSettings } from './engine';
 import { passaSets, WHEEL_LETTERS } from './passaparolaClues';
-import type { TileMark } from './types';
+import { EliminationBanner, EliminationRoster } from './Elimination';
+import { animatedMark, LingoReveal, LingoSpellingButton, useLingoAudioLifecycle, useLingoGuessAnimation } from './LingoReveal';
 
-export const markLabels: Record<TileMark, string> = {
-  green: 'Doğru yerde',
-  yellow: 'Kelimede var',
-  gray: 'Kelimede yok',
-};
+import { markLabels } from './labels';
+export { markLabels };
 
 export function WordTimer({ s, offset = 0, compact = false }: { s: GameState; offset?: number; compact?: boolean }) {
   const remaining = useRemaining(s, offset);
@@ -37,21 +35,42 @@ export function RevealedWord({ word, small = false }: { word: string; small?: bo
 
 export function HostWords({ c, s }: { c: HostController; s: GameState }) {
   if (!s.words) return null;
-  return s.words.kind === 'lingo' ? <HostLingo c={c} s={s} /> : <HostPassa c={c} s={s} />;
+  return s.words.kind === 'lingo' ? <HostLingo key={s.roundId} c={c} s={s} /> : <HostPassa c={c} s={s} />;
 }
 
 function HostLingo({ c, s }: { c: HostController; s: GameState }) {
+  useLingoAudioLifecycle(s);
+  const animation = useLingoGuessAnimation(s, { host: true });
   const w = s.words!;
   const cfg = wordSettings(s.settings);
   const players = s.players.filter(p => s.participants.includes(p.playerId));
   const level = lingoLevels.find(l => l.value === cfg.lingoLevel)?.label;
+  const e = w.elimination;
+  const finished = !!e && (!!e.championId || w.round >= w.total);
+
+  if (w.stage === 'result' && e) {
+    return <section className="wg-host wg-lingo animate-in">
+      <EliminationBanner s={s} />
+      <div className="lg-elim-word glass">
+        <div><span className="wg-kicker">{w.round}. ETAP ÖZETİ · {w.round} / {w.total}</span><h1>Gizli kelime ortaya çıktı!</h1></div>
+        <LingoReveal s={s} host />
+      </div>
+      <EliminationRoster s={s} />
+      <div className="wg-summary-next">
+        <button className="btn btn-primary btn-lg" onClick={() => c.next()}>
+          {finished ? 'Final Podyumu' : activeCount(s) === 2 ? 'Final Etabına Geç' : 'Sonraki Etap'} <ArrowRight size={21} />
+        </button>
+        <p className="muted small-text">Birazdan otomatik olarak devam edecek.</p>
+      </div>
+    </section>;
+  }
 
   if (w.stage === 'result') {
     return <section className="wg-host wg-lingo animate-in">
       <div className="lg-summary glass">
         <span className="wg-kicker">TUR ÖZETİ · {w.round} / {w.total}</span>
         <h1>Gizli kelime ortaya çıktı!</h1>
-        <RevealedWord word={w.answer ?? ''} />
+        <LingoReveal s={s} host />
         <div className="lg-summary-results">
           {players.map(p => {
             const r = w.lingo[p.playerId];
@@ -78,11 +97,13 @@ function HostLingo({ c, s }: { c: HostController; s: GameState }) {
   return <section className="wg-host wg-lingo animate-in">
     <div className="lg-hero glass">
       <div className="lg-hero-side">
-        <span className="wg-kicker">KELİME {w.round} / {w.total}</span>
+        <span className="wg-kicker">{e ? (players.length === 2 ? 'FİNAL ETABI' : 'ELEME MODU') + ' · ' + w.round + '. ETAP / ' + w.total : 'KELİME ' + w.round + ' / ' + w.total}</span>
         <h1 className="lg-title" aria-label="Lingo">
           {Array.from('LINGO').map((ch, i) => <span key={i}>{ch}</span>)}
         </h1>
         <p>{level} · 5 harf · 5 tahmin hakkı</p>
+        {e && <p className="lg-elim-rule">Etap sonunda toplam puanı en düşük olan yarışmacı elenir.</p>}
+        {w.soloPractice && <p className="lg-elim-rule">Tek kişilik pratik · Eleme yok 😊</p>}
       </div>
       <div className="lg-big-word" aria-label={'İlk harf ' + w.first}>
         {Array.from({ length: 5 }, (_, i) => <span key={i} className={'lg-tile ' + (i === 0 ? 'given' : 'unknown')}>{i === 0 ? w.first : ''}</span>)}
@@ -97,7 +118,10 @@ function HostLingo({ c, s }: { c: HostController; s: GameState }) {
         <span><i className="yellow" />Kelimede var</span>
         <span><i className="gray" />Kelimede yok</span>
       </div>
-      <button className="btn btn-ghost btn-sm" onClick={() => c.partyAction('skip')}>Turu bitir <SkipForward size={16} /></button>
+<div className="lg-host-actions">
+        <LingoSpellingButton />
+        <button className="btn btn-ghost btn-sm" onClick={() => c.partyAction('skip')}>Turu bitir <SkipForward size={16} /></button>
+      </div>
     </div>
 
     <div className={'lg-players ' + (players.length > 4 ? 'many ' : '') + (players.length > 8 ? 'crowded' : '')}>
@@ -112,8 +136,8 @@ function HostLingo({ c, s }: { c: HostController; s: GameState }) {
           <div className="lg-mini" aria-label={p.name + ' ilerleme tablosu'}>
             {Array.from({ length: 5 }, (_, row) => <div className="lg-mini-row" key={row}>
               {Array.from({ length: 5 }, (_, col) => {
-                const mark = r?.guesses[row]?.marks[col];
-                return <span key={col} className={'lg-mini-tile ' + (mark ?? '')}
+                const { mark, className } = animatedMark(r?.guesses[row]?.marks[col], animation, p.playerId, row, col);
+                return <span key={col} className={'lg-mini-tile ' + (mark ?? '') + className}
                   aria-label={mark ? markLabels[mark] : 'Boş'} />;
               })}
             </div>)}
@@ -127,7 +151,19 @@ function HostLingo({ c, s }: { c: HostController; s: GameState }) {
         </article>;
       })}
     </div>
+    {e && e.eliminatedIds.length > 0 && <div className="lg-out-strip">
+      <strong>👀 İzleyiciler:</strong>
+      {[...e.eliminationOrder].reverse().map(id => {
+        const p = s.players.find(x => x.playerId === id);
+        return p ? <span key={p.playerId}>{p.avatar} {p.name} · Elendi</span> : null;
+      })}
+    </div>}
   </section>;
+}
+
+function activeCount(s: GameState): number {
+  const e = s.words?.elimination;
+  return e ? s.players.filter(p => e.contestants.includes(p.playerId) && !e.eliminatedIds.includes(p.playerId)).length : 0;
 }
 
 const statusLabels = {

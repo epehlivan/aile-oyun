@@ -6,8 +6,12 @@ import { sound } from '../../lib/sound';
 import { Leaderboard } from '../../components/ui';
 import type { GameState } from '../types';
 import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
-import { markLabels, RevealedWord, WordBar, WordTimer } from './HostWords';
+import { markLabels, WordBar, WordTimer } from './HostWords';
+import { animatedMark, LingoReveal, LingoSpellingButton, useLingoAudioLifecycle, useLingoGuessAnimation } from './LingoReveal';
+import { primeLingoSpeech } from './lingoAudio';
 import type { TileMark } from './types';
+import { EliminationBanner, LingoSpectator } from './Elimination';
+import { usePassaVoice } from './usePassaVoice';
 
 interface LocalLingo {
   suffix: string;
@@ -26,9 +30,13 @@ function clean(text: string): string {
 }
 
 export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
+  useLingoAudioLifecycle(s);
   const w = s.words;
   if (!w) return null;
   const id = c.session.player.playerId;
+  if (w.elimination && (w.elimination.eliminatedIds.includes(id) || !w.elimination.contestants.includes(id))) {
+    return <LingoSpectator c={c} s={s} />;
+  }
   if (!s.participants.includes(id) && w.stage === 'playing') {
     return <div className="player-center glass inset-message">
       <div className="big-status-emoji">🎟️</div>
@@ -82,6 +90,7 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
   const guesses = progress?.guesses ?? [];
   const active = w.stage === 'playing' && progress?.status === 'playing';
   const first = w.first;
+  const animation = useLingoGuessAnimation(s, { playerId: id, localGuesses: () => localRef.current.guesses });
 
   const update = (next: LocalLingo) => {
     localRef.current = next;
@@ -133,6 +142,7 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
     const nextGuesses = localRef.current.guesses.slice(0, count);
     nextGuesses[count] = word;
     update({ ...localRef.current, guesses: nextGuesses });
+    primeLingoSpeech();
     if (!send('lingo_guess', { text: word, attempt: count })) {
       setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
     }
@@ -144,6 +154,7 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (e.key === 'Enter') {
@@ -190,11 +201,12 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
 
   if (w.stage === 'result') {
     return <section className="wg-player wg-lingo animate-in">
+      {w.elimination && <EliminationBanner s={s} compact />}
       <div className="wg-player-result glass">
-        <span className="wg-kicker">TUR ÖZETİ · {w.round} / {w.total}</span>
+        <span className="wg-kicker">{w.elimination ? (w.elimination.championId === id ? '🏆 ŞAMPİYON SENSİN!' : '✅ SONRAKİ ETABA GEÇTİN') + ' · ' : 'TUR ÖZETİ · '}{w.round} / {w.total}</span>
         <div className="wg-result-emoji">{progress?.status === 'solved' ? '🎉' : '💡'}</div>
         <h1>{progress?.status === 'solved' ? 'Harika, bildin!' : 'Kelime ortaya çıktı!'}</h1>
-        <RevealedWord word={w.answer ?? ''} small />
+        <LingoReveal s={s} small />
         <div className="wg-points">+{formatScore(progress?.points ?? 0)} <small>puan</small></div>
         {progress?.status === 'solved' && <p className="muted">{progress.base} temel puan + {progress.bonus} hız bonusu</p>}
       </div>
@@ -204,7 +216,7 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
 
   return <section className="wg-player wg-lingo">
     <div className="wg-player-top">
-      <div><span className="wg-kicker">LINGO</span><strong>Kelime {w.round} / {w.total}</strong></div>
+      <div><span className="wg-kicker">{w.elimination ? 'LINGO · ELEME MODU' : 'LINGO'}</span><strong>{w.elimination ? 'Etap ' : 'Kelime '}{w.round} / {w.total}</strong></div>
       <span className="pill">{Math.max(0, 5 - count)} hak</span>
       <WordTimer s={s} offset={c.offset} compact />
     </div>
@@ -217,11 +229,10 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
         const letters = guess ? Array.from(local.guesses[row] ?? '') : current ? Array.from(first + local.suffix) : [];
         return <div className={'lg-row ' + (current ? 'current' : '')} key={row} data-row={row}>
           {Array.from({ length: 5 }, (_, col) => {
-            const mark = guess?.marks[col];
+            const { mark, className } = animatedMark(guess?.marks[col], animation, id, row, col);
             const ch = letters[col] ?? '';
             return <span key={col}
-              className={'lg-tile ' + (mark ?? (ch ? 'filled' : '')) + (current && col === 0 ? ' lg-fixed' : '')}
-              style={mark ? { animationDelay: col * 60 + 'ms' } : undefined}
+              className={'lg-tile ' + (mark ?? (ch ? 'filled' : '')) + (current && col === 0 ? ' lg-fixed' : '') + className}
               aria-label={mark ? (ch || 'Harf') + ': ' + markLabels[mark] : ch || 'Boş'}>
               {ch}
             </span>;
@@ -229,6 +240,7 @@ function PlayerLingo({ c, s }: { c: PlayerController; s: GameState }) {
         </div>;
       })}
     </div>
+    <div className="lg-phone-spelling"><LingoSpellingButton /></div>
 
     {active ? <>
       <form className="lg-input-form" onSubmit={(e: FormEvent) => { e.preventDefault(); submit(); }}>
@@ -285,6 +297,9 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
     e.preventDefault();
     if (!active || waiting || !text.trim()) return;
     if (send('passa_answer', { text: text.trim() })) {
+      window.clearTimeout(voiceTimer.current);
+      voiceTimer.current = undefined;
+      queuedVoice.current = null;
       change('');
     } else {
       setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
@@ -293,9 +308,87 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
 
   const pass = () => {
     if (!active || waiting) return;
-    if (send('passa_pass')) change('');
+    if (send('passa_pass')) {
+      window.clearTimeout(voiceTimer.current);
+      voiceTimer.current = undefined;
+      queuedVoice.current = null;
+      change('');
+    }
     else setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
   };
+
+  const voiceState = useRef({ active, waiting, roundId: s.roundId });
+  voiceState.current = { active, waiting, roundId: s.roundId };
+  const voiceUsed = useRef(false);
+  const voiceLocked = useRef(false);
+  const lastVoice = useRef('');
+  const lastVoiceAt = useRef(0);
+  const voiceTimer = useRef<number | undefined>(undefined);
+  const queuedVoice = useRef<string[] | null>(null);
+  const [voiceNote, setVoiceNote] = useState('');
+
+  const flushVoice = () => {
+    window.clearTimeout(voiceTimer.current);
+    voiceTimer.current = undefined;
+    const transcripts = queuedVoice.current;
+    queuedVoice.current = null;
+    if (!transcripts || !voiceState.current.active) return;
+    lastVoiceAt.current = Date.now();
+    if (!c.sendGame('passa_voice', { transcripts, requestId: uid() })) {
+      setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
+    }
+  };
+
+  useEffect(() => () => window.clearTimeout(voiceTimer.current), []);
+
+  const voice = usePassaVoice({
+    voiceKey: 'aile-oyun:voice:' + s.code + ':' + id + ':' + s.gameNumber,
+    active: active && !waiting,
+    onTranscript: (spoken, alternatives, isFinal) => {
+      if (!voiceState.current.active || voiceLocked.current) return true;
+      change(spoken);
+      voiceUsed.current = true;
+      const signature = JSON.stringify(alternatives);
+      if (signature !== lastVoice.current || isFinal && lastVoice.current !== signature + ':final') {
+        lastVoice.current = isFinal ? signature + ':final' : signature;
+        queuedVoice.current = alternatives;
+        const elapsed = Date.now() - lastVoiceAt.current;
+        if (isFinal || elapsed >= 200) flushVoice();
+        else if (voiceTimer.current === undefined) {
+          voiceTimer.current = window.setTimeout(() => flushVoice(), 200 - elapsed);
+        }
+      }
+      setVoiceNote(isFinal ? 'Doğruysa hemen gönderilir. Yanlış anlaşıldıysa tekrar söyle veya “Gönder”e dokun.' : '');
+      return false;
+    },
+  });
+
+  const responseStatus = response?.status;
+  useEffect(() => {
+    if (responseStatus && responseStatus !== 'thinking') {
+      voiceLocked.current = true;
+      window.clearTimeout(voiceTimer.current);
+      queuedVoice.current = null;
+      if (responseStatus === 'correct' && voiceUsed.current) sound.play('chime');
+    }
+  }, [responseStatus]);
+
+  const voiceControl = <div className={'pp-voice ' + (voice.enabled ? 'on ' : '') + (voice.listening ? 'listening' : '')}>
+    <button type="button" className="pp-mic" onClick={voice.toggle}
+      disabled={!voice.supported} aria-pressed={voice.enabled}
+      aria-label={voice.enabled ? 'Sesli Mod Açık — mikrofonu kapat' : '🎙️ Sesli Cevap'}>
+      <span className="pp-mic-icon" aria-hidden="true">🎙️</span>
+      <span className="pp-mic-copy">
+        <strong>{voice.enabled ? 'Sesli Mod Açık' : 'Sesli Cevap'}</strong>
+        <small>{voice.enabled
+          ? (voice.listening ? 'Dinliyorum... Cevabı söyle veya “Pas” de' : active ? 'Mikrofon hazırlanıyor…' : 'Sonraki harfte otomatik dinleyecek')
+          : 'Dokun, Türkçe söyle; doğru cevap hemen gönderilsin'}</small>
+      </span>
+      {voice.enabled && <span className="pp-mic-stop">Kapat</span>}
+    </button>
+    {voice.problem && <p className="pp-voice-note" role="status">{voice.problem}</p>}
+    {!voice.problem && voice.enabled && active && voiceNote && <p className="pp-voice-note" aria-live="polite">{voiceNote}</p>}
+  </div>;
 
   return <section className="wg-player wg-passa animate-in">
     <div className="wg-player-top">
@@ -325,6 +418,7 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
           placeholder={w.first + ' ile başlayan cevabın…'} aria-label="Passaparola cevabı"
           lang="tr" maxLength={80} autoComplete="off" autoCorrect="off" autoCapitalize="characters"
           spellCheck={false} enterKeyHint="send" />
+        {voiceControl}
         <div className="pp-phone-buttons">
           <button type="submit" className="btn btn-primary" disabled={waiting || !text.trim()}><Send size={18} /> Gönder</button>
           <button type="button" className="btn pp-pass-btn" disabled={waiting} onClick={pass}>Pas ⏭️</button>
@@ -339,6 +433,8 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       {response?.status === 'correct' && <div className="wg-points">+{formatScore(response.points)} <small>puan</small></div>}
       <p className="muted">Diğer oyuncular bekleniyor.</p>
     </div>}
+
+    {!active && voice.enabled && voiceControl}
 
     <div className="glass wg-board pp-phone-board">
       <h3>🏆 Puan durumu</h3>

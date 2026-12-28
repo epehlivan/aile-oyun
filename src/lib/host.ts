@@ -7,7 +7,7 @@ import { rankOf, resetPlayer, scoreAnswer } from '../games/quiz/engine';
 import { isPartyGame } from '../games/party/common';
 import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty } from '../games/party/engine';
 import { isWordGame } from '../games/words/types';
-import { startWords, wordsAction, wordsMessage, wordsPresenceChanged, wordsTick } from '../games/words/engine';
+import { startWords, wordsAction, wordsMessage, wordsPlayerRemoved, wordsPresenceChanged, wordsTick } from '../games/words/engine';
 
 export const MAX_PLAYERS = 16;
 export interface FloatingReaction {
@@ -197,7 +197,7 @@ export class HostController {
       return;
     }
 
-    if (isWordGame(s.gameId) && ['lingo_guess', 'passa_answer', 'passa_pass'].includes(event)) {
+    if (isWordGame(s.gameId) && ['lingo_guess', 'passa_answer', 'passa_pass', 'passa_voice'].includes(event)) {
       const next = wordsMessage(s, event, payload);
       if (next !== s) this.commit(next);
       return;
@@ -326,7 +326,7 @@ export class HostController {
     const s = this.state;
     this.conn?.send('player_removed', { playerId: id });
     const next = { ...s, players: s.players.filter(p => p.playerId !== id) };
-    this.commit(isWordGame(s.gameId) ? wordsPresenceChanged(next) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
+    this.commit(isWordGame(s.gameId) ? wordsPlayerRemoved(next, id) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
     this.checkAllAnswered();
   }
 

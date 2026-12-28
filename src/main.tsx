@@ -5,3 +5,4 @@ import './index.css';
 createRoot(document.getElementById('root')!).render(<App />);
 import './games/party/party.css';
 import './games/words/words.css';
+import './upgrades.css';

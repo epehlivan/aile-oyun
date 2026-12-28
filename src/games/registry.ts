@@ -5,7 +5,14 @@ import { drawWords, emojiPuzzles, spyWords } from './party/content';
 import { lingoWords } from './words/lingoWords';
 import { passaClues } from './words/passaparolaClues';
 
+export interface HowToPlay {
+  summary: string;
+  steps: string[];
+  tip: string;
+}
+
 export interface GameDefinition {
+  howToPlay: HowToPlay;
   id: string;
   title: string;
   description: string;
@@ -22,6 +29,15 @@ export interface GameDefinition {
 export const games: GameDefinition[] = [
   {
     id: 'quiz',
+    howToPlay: {
+      "summary": "Soruları en hızlı ve doğru cevaplayan kazanır!",
+      "steps": [
+        "Büyük ekrandaki veya telefonundaki soruyu oku.",
+        "Süre bitmeden telefonundan doğru cevabı seç.",
+        "Cevabın kilitlenir; herkes bitirince doğru cevabı birlikte görün."
+      ],
+      "tip": "Doğru ve hızlı cevap daha çok puan getirir; üst üste doğru bilmek ekstra puan kazandırır."
+    },
     title: 'Hızlı Bilgi Yarışması',
     description: 'Bilgini konuştur, hızlı cevapla, puanları topla! Küçük büyük herkes için rengârenk bir yarış.',
     emoji: '🧠',
@@ -34,6 +50,16 @@ export const games: GameDefinition[] = [
   },
   {
     id: 'draw',
+    howToPlay: {
+      "summary": "Sırayla çizim yapın, diğerleri de çizilen kelimeyi tahmin etsin!",
+      "steps": [
+        "Sıra sana gelince telefonundan bir kelime seç.",
+        "Kelimeyi yazmadan veya söylemeden telefonuna çiz; çizimin büyük ekranda görünür.",
+        "Diğer oyuncular çizime bakıp tahminlerini telefonlarından gönderir.",
+        "Süre bitince veya herkes bilince çizim sırası başka oyuncuya geçer."
+      ],
+      "tip": "Erken bilen daha çok puan alır. Çizen oyuncu, kelimeyi bilen her arkadaş için 300 puan kazanır."
+    },
     title: 'Çiz ve Tahmin Et',
     description: 'Telefonunda çiz, büyük ekranda herkes tahmin etsin. Sanat yeteneği şart değil!',
     emoji: '🎨',
@@ -45,6 +71,15 @@ export const games: GameDefinition[] = [
   },
   {
     id: 'emoji',
+    howToPlay: {
+      "summary": "Emojileri birleştirip gizli kelimeyi, filmi veya deyimi bul!",
+      "steps": [
+        "Büyük ekrandaki veya telefonundaki emojilere bak.",
+        "Emojilerin birlikte ne anlattığını düşün.",
+        "Tahminini telefonuna yazıp gönder; yanlışsa süre içinde tekrar deneyebilirsin."
+      ],
+      "tip": "Hızlı bilen daha çok puan kazanır. Üst üste doğru tahminler sana ekstra puan getirir."
+    },
     title: 'Kelime & Emoji Tahmin',
     description: 'Emojilerin anlattığı kelimeyi çöz. İlk bilen puanı kapar!',
     emoji: '🧩',
@@ -56,6 +91,16 @@ export const games: GameDefinition[] = [
   },
   {
     id: 'agent',
+    howToPlay: {
+      "summary": "Herkes aynı gizli kelimeyi bilir, ajan bilmez; ajanı bulmaya çalışın!",
+      "steps": [
+        "Telefonundaki gizli kartı kimseye göstermeden oku.",
+        "Sıran gelince kelimeyle ilgili kısa bir ipucu ver, ama kelimenin kendisini söyleme.",
+        "İpuçlarını dinle ve ajan olduğunu düşündüğün oyuncuya oy ver.",
+        "Yakalanan ajanın, kelimeyi tahmin ederek puan kazanmak için son bir şansı vardır."
+      ],
+      "tip": "Ajana oy veren 500 puan alır. Yakalanmayan ajan 1.000 puan kazanır; ajan yakalanırsa kelimeyi bilerek 600 puan alabilir."
+    },
     title: 'Ajan Kim?',
     description: 'Herkes gizli kelimeyi biliyor, biri hariç. Aranızdaki ajanı bulabilecek misiniz?',
     emoji: '🕵️',
@@ -67,6 +112,16 @@ export const games: GameDefinition[] = [
   },
   {
     id: 'lingo',
+    howToPlay: {
+      "summary": "İlk harfi verilen beş harfli gizli kelimeyi renkli ipuçlarıyla bul!",
+      "steps": [
+        "İlk harf hazır gelir; kalan harfleri tamamlayıp beş harfli bir kelime gönder.",
+        "Yeşil harf doğru yerde, sarı harf kelimede var ama başka yerde, gri harf kelimede yok demektir.",
+        "Her kelime için 5 tahmin hakkın var. Az denemeyle ve hızlı bulursan daha çok puan alırsın.",
+        "Eleme Modu'nda her turun sonunda toplam puanı en düşük olan elenir ve izleyici olur; son kalan kazanır. Klasik Puan Modu'nda herkes tüm turları oynar."
+      ],
+      "tip": "İpucu: Harfler sırayla açılır ve Türkçe sesli okunur; sesi kapatabilirsin. Elenenler izleyip emoji gönderebilir. Tek başına oynarken eleme yapılmaz."
+    },
     title: 'Lingo',
     description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',
     emoji: '🟩',
@@ -78,6 +133,16 @@ export const games: GameDefinition[] = [
   },
   {
     id: 'passaparola',
+    howToPlay: {
+      "summary": "A'dan Z'ye harf çemberini dolaş, her harfin sorusunu cevapla!",
+      "steps": [
+        "Çemberdeki harfe bak ve o harfle başlayan cevabı bul.",
+        "Cevabını telefonuna yaz veya 🎙️ Sesli Cevap ile söyle; doğru söylediğinde cevap hemen gönderilir.",
+        "Bilmiyorsan “Pas” de veya Pas düğmesine bas. Pas geçilen harfler ikinci turda tekrar sorulur.",
+        "Herkes cevaplayınca sıradaki harfe geçilir."
+      ],
+      "tip": "Hızlı doğru cevap daha çok puan getirir. Sesli mod açıkken her yeni harfte mikrofon kendiliğinden dinler."
+    },
     title: 'Passaparola',
     description: 'A’dan Z’ye harf çemberini çevir. Bildiğini söyle, bilmediğine pas de!',
     emoji: '🎡',

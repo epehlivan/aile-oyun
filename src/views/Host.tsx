@@ -16,6 +16,7 @@ import { isWordGame } from '../games/words/types';
 import { HostWords } from '../games/words/HostWords';
 import { WordLobbySettings } from '../games/words/Settings';
 import { wordSettings } from '../games/words/engine';
+import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, CopyButton, FullscreenButton,
   Leaderboard, Logo, Modal, OPTIONS, Podium, QR, Reactions, SoundButton,
@@ -70,6 +71,7 @@ function HostContent({ controller: c, onExit, onConflict }: {
         <ConnectionBadge status={c.status} />
       </div>
       <div className="top-actions">
+        {inGame && <HowToPlayButton gameId={s.gameId} />}
         <SoundButton />
         <FullscreenButton />
         {inGame && <button className="btn btn-ghost btn-sm" onClick={() => setDialog('end')}><Flag size={17} /><span className="desktop-only">Bitir</span></button>}
@@ -144,6 +146,11 @@ function HostContent({ controller: c, onExit, onConflict }: {
 }
 
 export function finalTitle(s: GameState) {
+  const elimination = s.phase === 'final' ? s.words?.elimination : undefined;
+  if (elimination?.championId) {
+    const champion = s.players.find(p => p.playerId === elimination.championId);
+    if (champion) return champion.name + ' kazandı!';
+  }
   const sorted = sortedPlayers(s.players);
   if (!sorted.length) return 'Oyun tamamlandı!';
   const winners = sorted.filter(p => p.score === sorted[0].score);
@@ -254,6 +261,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <p className="start-hint">{online === 0 ? 'Başlamak için en az bir oyuncu katılmalı.' : online + ' oyuncu hazır. Eğlence başlasın! 🚀'}</p>
         </>}
       </aside>
+      <HowToPlayCard gameId={s.gameId} />
     </div>
   </section>;
 }

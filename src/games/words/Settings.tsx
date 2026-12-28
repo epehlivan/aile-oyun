@@ -2,7 +2,7 @@ import { Play } from 'lucide-react';
 import type { HostController } from '../../lib/host';
 import { sound } from '../../lib/sound';
 import type { GameState } from '../types';
-import { wordSettings } from './engine';
+import { lingoModeFor, wordSettings } from './engine';
 import { passaSets } from './passaparolaClues';
 import type { WordSettings } from './types';
 
@@ -34,14 +34,26 @@ function Choices<T extends string | number>({ title, value, options, onChange, c
 export function WordLobbySettings({ c, s }: { c: HostController; s: GameState }) {
   const cfg = wordSettings(s.settings);
   const online = s.players.filter(p => p.online).length;
+  const mode = lingoModeFor(s.settings, online);
   const set = (v: Partial<WordSettings>) => {
     sound.play('click');
     c.updateSettings({ words: { ...cfg, ...v } });
   };
   return <div className={'word-settings ws-' + s.gameId}>
     {s.gameId === 'lingo' ? <>
-      <Choices title="Tur Sayısı" value={cfg.lingoCount} onChange={lingoCount => set({ lingoCount })}
-        options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' kelime' }))} />
+      <Choices title="Mod" columns={2} value={mode} onChange={lingoMode => set({ lingoMode })}
+        options={[
+          { value: 'elimination', label: 'Eleme Modu (Lingo Türkiye)', emoji: '🏆' },
+          { value: 'classic', label: 'Klasik Puan Modu', emoji: '🎯' },
+        ]} />
+      {mode === 'elimination' && online >= 2
+        ? <p className="setting-note lg-mode-note">Her etapta toplam puanı en düşük olan yarışmacıyla vedalaşırız. Elenenler izleyici olarak devam eder. Son kalan şampiyon olur! Toplam {online - 1} etap.</p>
+        : <>
+          {online === 1 && <p className="setting-note lg-mode-note">Tek başına oynuyorsun; eleme olmadan klasik modda pratik yapabilirsin. 😊</p>}
+          {cfg.lingoMode === 'auto' && online < 3 && online !== 1 && <p className="setting-note lg-mode-note">3 veya daha fazla oyuncu katılınca Eleme Modu otomatik seçilir. İstersen 2 kişiyle de seçebilirsin.</p>}
+          <Choices title="Tur Sayısı" value={cfg.lingoCount} onChange={lingoCount => set({ lingoCount })}
+            options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' kelime' }))} />
+        </>}
       <Choices title="Süre" value={cfg.lingoTime} onChange={lingoTime => set({ lingoTime })}
         options={([60, 90, 120] as const).map(n => ({ value: n, label: n + ' sn' }))} />
       <Choices title="Zorluk" columns={1} value={cfg.lingoLevel} onChange={lingoLevel => set({ lingoLevel })}
@@ -66,9 +78,12 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
 export function WordPlayerSettings({ s }: { s: GameState }) {
   const cfg = wordSettings(s.settings);
   const set = passaSets.find(x => x.id === cfg.passaSet);
+  const online = s.players.filter(p => p.online).length;
+  const elimination = lingoModeFor(s.settings, online) === 'elimination' && online >= 2;
   const rows: [string, string][] = s.gameId === 'lingo'
     ? [
-        ['Tur sayısı', cfg.lingoCount + ' kelime'],
+        ['Mod', elimination ? '🏆 Eleme Modu' : '🎯 Klasik Puan Modu'],
+        ['Tur sayısı', elimination ? (online - 1) + ' etap · son kalan kazanır' : cfg.lingoCount + ' kelime'],
         ['Süre', cfg.lingoTime + ' saniye'],
         ['Zorluk', lingoLevels.find(l => l.value === cfg.lingoLevel)?.label ?? ''],
       ]

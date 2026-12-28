@@ -2,6 +2,7 @@ export type TileMark = 'green' | 'yellow' | 'gray';
 export type LetterStatus = 'pending' | 'correct' | 'passed' | 'missed';
 
 export interface WordSettings {
+  lingoMode: 'auto' | 'elimination' | 'classic';
   lingoCount: 3 | 5 | 7;
   lingoTime: 60 | 90 | 120;
   lingoLevel: 'aile' | 'cocuk' | 'zor';
@@ -10,6 +11,7 @@ export interface WordSettings {
 }
 
 export const defaultWordSettings: WordSettings = {
+  lingoMode: 'auto',
   lingoCount: 5,
   lingoTime: 90,
   lingoLevel: 'aile',
@@ -38,7 +40,20 @@ export interface PassaResponse {
   feedbackId: string;
 }
 
+export interface LingoElimination {
+  contestants: string[];
+  eliminatedIds: string[];
+  eliminationOrder: string[];
+  lastEliminatedId: string | null;
+  championId: string | null;
+  tieBreak: boolean;
+}
+
 export interface WordPublic {
+  elimination?: LingoElimination;
+  eliminatedIds?: string[];
+  eliminationOrder?: string[];
+  soloPractice?: boolean;
   kind: 'lingo' | 'passaparola';
   stage: 'playing' | 'result';
   round: number;
