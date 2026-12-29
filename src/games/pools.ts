@@ -19,11 +19,16 @@ export const gamePools: Record<string, { unit: string }> = {
   passaparola: { unit: 'ipucu' },
 };
 
+export const poolFreeNotes: Record<string, string> = {
+  isimsehir: 'Her oyunda rastgele harfler',
+  hafiza: 'Her turda yeni bir sahne',
+};
+
 const idCache = new Map<string, Set<string>>();
 
 export function getGamePoolStats(gameId: string): PoolStats {
   const usedIds = getUsedIds(gameId);
-  if (isDataGame(gameId)) {
+  if (isDataGame(gameId) && gamePools[gameId]) {
     const data = getCachedGameData(gameId);
     if (data) {
       let ids = idCache.get(gameId);

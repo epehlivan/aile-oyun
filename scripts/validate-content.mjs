@@ -142,6 +142,59 @@ console.log('Quiz categories:', distribution(questions, q => q.category));
 console.log('Draw difficulties:', distribution(drawWords, w => w.difficulty));
 console.log('Lingo levels:', distribution(lingoWords, w => w.tag));
 
+const { buildDictionary, buildBoard, toggleCell, letterPool, judgeAnswer, CITY_CATEGORIES, CITY_LETTERS } = await load('src/games/family/cityScoring.ts');
+const { createMemoryRound, MEMORY_LEVELS } = await load('src/games/family/memory.ts');
+const { MEMORY_ITEMS } = await load('src/games/family/memoryItems.ts');
+const cityData = readData('isimsehir');
+const cityDict = buildDictionary(cityData);
+const cityMin = { isim: 5000, sehir: 2000, hayvan: 400, bitki: 300, esya: 600, ulke: 190, meslek: 300, yemek: 300 };
+for (const cat of CITY_CATEGORIES) {
+  const entry = cityData.find(e => e.id === cat.id);
+  check(entry && stringArray(entry.words) && entry.words.length >= cityMin[cat.id], 'İsim Şehir ' + cat.id + ': missing or too small');
+}
+console.log('İsim Şehir:', cityData.map(e => e.id + ' ' + e.words.length).join(', '));
+const defaultCats = ['isim', 'sehir', 'hayvan', 'bitki', 'esya', 'ulke'];
+const pool = letterPool(cityDict, defaultCats, 15);
+check(pool.length >= 15 && !pool.includes('Ğ') && !CITY_LETTERS.includes('Ğ'), 'İsim Şehir letter pool');
+console.log('İsim Şehir letters:', pool.join(' '));
+const samples = {
+  isim: ['Ali', 'ayşe', 'SELiM', 'Eymen', 'Ömer', 'Zeynep', 'Mehmet Ali'],
+  sehir: ['Ankara', 'istanbul', 'İzmir', 'Paris', 'Londra', 'Kadıköy', 'Çanakkale'],
+  hayvan: ['kedi', 'Köpek', 'aslan', 'fil', 'zürafa', 'köpek balığı', 'koyun', 'tavşan'],
+  bitki: ['gül', 'elma', 'papatya', 'çam', 'lale', 'domates', 'elma ağacı'],
+  esya: ['masa', 'sandalye', 'kalem', 'telefon', 'kitap', 'araba', 'kaşık'],
+  ulke: ['Türkiye', 'Almanya', 'Fransa', 'ABD', 'Japonya', 'İtalya'],
+};
+for (const [cat, words] of Object.entries(samples)) {
+  for (const w of words) {
+    const first = w.normalize('NFC')[0].toLocaleUpperCase('tr-TR');
+    check(judgeAnswer(cityDict, cat, w, first).valid, 'İsim Şehir sample rejected: ' + cat + ' ' + w);
+  }
+}
+const scored = buildBoard(cityDict, ['isim', 'sehir', 'hayvan'], 'K', { a: ['Kemal', 'Konya', ''], b: ['kemal', 'Kars', 'kxyzq'], c: ['Ali', 'konya ', 'Kedi'] });
+check(JSON.stringify([scored.totals.a, scored.totals.b, scored.totals.c]) === '[10,15,15]', 'İsim Şehir scoring ' + JSON.stringify(scored.totals));
+check(scored.board.c[0].reason === 'letter' && scored.board.b[2].reason === 'unknown' && scored.board.a[2].reason === 'empty', 'İsim Şehir reasons');
+const toggled = toggleCell(scored.board, 'b', 2);
+check(toggled.totals.b === 25, 'İsim Şehir override');
+check(judgeAnswer(cityDict, 'sehir', 'canakkale', 'Ç').valid, 'İsim Şehir ASCII fallback');
+check(!judgeAnswer(cityDict, 'hayvan', 'ceylan', 'Ç').valid, 'İsim Şehir wrong letter');
+
+unique('Hafıza items', MEMORY_ITEMS, i => i.id);
+unique('Hafıza emoji', MEMORY_ITEMS, i => i.emoji);
+unique('Hafıza names', MEMORY_ITEMS, i => normalize(i.name));
+for (const level of Object.keys(MEMORY_LEVELS)) {
+  for (let n = 0; n < 200; n++) {
+    const r = createMemoryRound(level, []);
+    const tiles = r.scene.tiles.filter(Boolean);
+    check(tiles.length === MEMORY_LEVELS[level].items, 'Hafıza item count ' + level);
+    check(r.questions.length === MEMORY_LEVELS[level].questions, 'Hafıza question count ' + level);
+    for (const q of r.questions) {
+      check(q.options.length === 4 && new Set(q.options.map(o => o.label)).size === 4 && q.correct >= 0 && q.correct < 4, 'Hafıza invalid question ' + q.kind);
+    }
+  }
+}
+console.log('Hafıza Ustası: ' + MEMORY_ITEMS.length + ' resim');
+
 if (errors.length) {
   console.error(errors.join('\n'));
   console.error('Validation failed: ' + errors.length + ' error(s).');

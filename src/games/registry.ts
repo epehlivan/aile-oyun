@@ -15,7 +15,7 @@ export interface GameDefinition {
   description: string;
   emoji: string;
   decorations: string[];
-  theme: 'violet' | 'pink' | 'cyan' | 'orange' | 'emerald' | 'royal';
+  theme: 'violet' | 'pink' | 'cyan' | 'orange' | 'emerald' | 'royal' | 'rose' | 'indigo';
   available: boolean;
   players: string;
   duration: string;
@@ -150,6 +150,49 @@ export const games: GameDefinition[] = [
     available: true,
     players: '1+ oyuncu',
     duration: POOL_TOTALS.passaparola + ' harf sorusu',
+  },
+  {
+    id: 'isimsehir',
+    howToPlay: {
+      summary: 'Çıkan harfle kategorileri doldur; kimsede olmayan cevap daha çok puan getirir!',
+      steps: [
+        'Lobide kaç tur oynanacağını seç. Her turda farklı bir harf çıkar; harfi beğenmezseniz “Başka Harf” ile yenisini çekin.',
+        'Süre başlayınca herkes kendi telefonundan o harfle başlayan cevapları yazar. Bitiren “Bitti” düğmesine basabilir.',
+        'Süre dolunca ya da herkes bitirince bütün cevaplar büyük ekrandaki tahtada aynı anda görünür ve puanlar otomatik hesaplanır.',
+        'Boş ya da yanlış cevap 0, başkasıyla aynı olan doğru cevap 5, kimsede olmayan doğru cevap 10 puan alır.',
+        'Oyun doğru bir cevabı tanımazsa ev sahibi tahtadaki cevaba dokunup geçerli sayabilir.',
+      ],
+      tip: 'Herkesin aklına gelmeyecek cevaplar bulmaya çalış. Yazdıkların süre bitince kendiliğinden sayılır.',
+    },
+    title: 'İsim Şehir Hayvan',
+    description: 'Harf gelsin, kalemler konuşsun! İsim, şehir, hayvan ve daha fazlasını süre bitmeden yaz.',
+    emoji: '📝',
+    decorations: ['🦁', '🌻'],
+    theme: 'rose',
+    available: true,
+    players: '2–16 oyuncu',
+    duration: '8 kategori',
+  },
+  {
+    id: 'hafiza',
+    howToPlay: {
+      summary: 'Büyük ekrandaki resimlere iyi bak, sonra ne gördüğünü hatırla!',
+      steps: [
+        'Lobide zorluğu seç: Kolay çocuklar için daha az resim ve daha uzun bakma süresi sunar.',
+        'Büyük ekranda birkaç saniyeliğine renkli bir sahne belirir. Resimleri, kutularının renklerini ve yerlerini aklında tut.',
+        'Sahne kaybolunca herkes telefonundan soruları cevaplar: Ne vardı, ne yoktu, kaç tane vardı, hangi renkteydi, neredeydi, ne kayboldu ya da ne değişti?',
+        'Her sorudan sonra sahne yeniden açılır ve doğru cevap gösterilir.',
+      ],
+      tip: 'Doğru ve hızlı cevap daha çok puan getirir; üst üste doğru bilmek ekstra puan kazandırır.',
+    },
+    title: 'Hafıza Ustası',
+    description: 'Resimler bir anlığına belirir ve kaybolur. Bakalım en çok kim hatırlayacak?',
+    emoji: '👀',
+    decorations: ['✨', '❓'],
+    theme: 'indigo',
+    available: true,
+    players: '1–16 oyuncu',
+    duration: '3 zorluk seviyesi',
   },
 ];
 

@@ -67,7 +67,14 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
                 ? <span className="game-word-art" aria-hidden="true">{['K','E','L','İ','M','E'].map((ch, j) => <span key={j}>{ch}</span>)}</span>
                 : g.id === 'passaparola'
                   ? <span className="game-wheel-art" aria-hidden="true"><strong>A</strong><span>B</span><span>C</span><span>D</span><span>E</span></span>
-                  : <span className="game-emoji">{g.emoji}</span>}
+                  : g.id === 'isimsehir'
+                    ? <span className="game-city-art" aria-hidden="true"><strong>A</strong><span><i>🧑 Ali</i><i>🏙️ Ankara</i><i>🦁 Aslan</i></span></span>
+                    : g.id === 'hafiza'
+                      ? <span className="game-mem-art" aria-hidden="true">
+                          {[['🐱', '#ef4444'], ['🍎', '#3b82f6'], ['🚗', '#22c55e'], ['⭐', '#a855f7'], ['?', ''], ['🎈', '#f97316']].map(([e, col], j) =>
+                            <span key={j} className={col ? '' : 'q'} style={{ '--c': col } as React.CSSProperties}>{e}</span>)}
+                        </span>
+                      : <span className="game-emoji">{g.emoji}</span>}
               {g.decorations.map((d, j) => <span key={j} className={'game-deco deco-' + j}>{d}</span>)}
             </div>
             <div className="game-body">

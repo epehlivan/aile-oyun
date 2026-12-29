@@ -1,6 +1,7 @@
 import type { CategoryId, Difficulty, Question } from './quiz/questions';
 import type { PartyPublic, PartySecret, PartySettings } from './party/types';
 import type { WordPublic, WordSecret, WordSettings } from './words/types';
+import type { FamilyPublic, FamilySecret, FamilySettings } from './family/types';
 
 export type Phase = 'lobby' | 'prepare' | 'question' | 'reveal' | 'scoreboard' | 'party' | 'final' | 'closed';
 export type Level = 'family' | 'kids' | 'hard';
@@ -11,6 +12,7 @@ export interface Settings {
   count: 5 | 10 | 15;
   party?: PartySettings;
   words?: WordSettings;
+  family?: FamilySettings;
 }
 
 export interface PlayerInfo {
@@ -80,6 +82,7 @@ export interface GameState {
   sentAt: number;
   party?: PartyPublic | null;
   words?: WordPublic | null;
+  family?: FamilyPublic | null;
 }
 
 export interface HostState extends GameState {
@@ -88,6 +91,7 @@ export interface HostState extends GameState {
   seen: string[];
   partySecret?: PartySecret | null;
   wordsSecret?: WordSecret | null;
+  familySecret?: FamilySecret | null;
 }
 
 export interface GameEngine {

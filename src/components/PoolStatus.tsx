@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { LoaderCircle, RotateCcw } from 'lucide-react';
-import { gamePools, getGamePoolStats } from '../games/pools';
+import { gamePools, getGamePoolStats, poolFreeNotes } from '../games/pools';
 import { POOL_GAMES, resetAllUsed, resetUsed, subscribeUsed } from '../lib/usedPool';
 import { sound } from '../lib/sound';
 import { getGameDataError, getGameDataVersion, isDataGame, isGameDataLoaded, loadGameData, subscribeGameData } from '../lib/dataLoader';
@@ -21,7 +21,10 @@ export function usePoolVersion(): number {
 export function PoolBadge({ gameId }: { gameId: string }) {
   usePoolVersion();
   const pool = gamePools[gameId];
-  if (!pool) return null;
+  if (!pool) {
+    const note = poolFreeNotes[gameId];
+    return note ? <span className="pool-badge" data-testid={'pool-badge-' + gameId}>{note}</span> : null;
+  }
   const stats = getGamePoolStats(gameId);
   return <span className="pool-badge" data-testid={'pool-badge-' + gameId}
     title={stats.used + ' kullanıldı'}>
@@ -99,7 +102,7 @@ export function GlobalPoolReset() {
   const used = POOL_GAMES.reduce((sum, id) => sum + getGamePoolStats(id).used, 0);
   return <div className="global-pool-reset">
     {control.confirming ? <>
-      <span className="global-pool-question">6 oyunun tümü sıfırlansın mı?</span>
+      <span className="global-pool-question">İçerik havuzu olan {POOL_GAMES.length} oyunun tümü sıfırlansın mı?</span>
       <button type="button" className="pool-reset confirm" onClick={control.confirm}>Emin misin? Sıfırla</button>
       <button type="button" className="pool-reset" onClick={control.cancel}>Vazgeç</button>
     </> : <button type="button" className="pool-reset" disabled={used === 0} onClick={control.request}>

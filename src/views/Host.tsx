@@ -17,6 +17,9 @@ import { isWordGame } from '../games/words/types';
 import { HostWords } from '../games/words/HostWords';
 import { WordLobbySettings } from '../games/words/Settings';
 import { wordSettings } from '../games/words/engine';
+import { isFamilyGame } from '../games/family/types';
+import { HostFamily } from '../games/family/HostFamily';
+import { FamilyLobbySettings, familyLobbyPill } from '../games/family/Settings';
 import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
 import { isTeamDraw } from '../games/party/teams';
 import { TeamFinalRest, TeamPodium, teamFinalTitle } from '../games/party/TeamViews';
@@ -52,7 +55,8 @@ function HostContent({ controller: c, onExit, onConflict }: {
   const online = s.players.filter(p => p.online).length;
   const inGame = ['prepare', 'question', 'reveal', 'scoreboard', 'party'].includes(s.phase);
   const words = isWordGame(s.gameId);
-  const party = isPartyGame(s.gameId) || words;
+  const family = isFamilyGame(s.gameId);
+  const party = isPartyGame(s.gameId) || words || family;
 
   useEffect(() => {
     if (c.conflict) onConflict(s.gameId);
@@ -87,6 +91,7 @@ function HostContent({ controller: c, onExit, onConflict }: {
       {s.phase !== 'lobby' && <GameDataStatus gameId={s.gameId} />}
       {s.phase === 'lobby' && <HostLobby c={c} s={s} />}
       {words && s.phase === 'party' && <HostWords c={c} s={s} />}
+      {family && s.phase === 'party' && <HostFamily c={c} s={s} />}
       {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <HostParty c={c} s={s} />}
       {!party && s.phase === 'prepare' && <HostPrepare s={s} />}
       {!party && (s.phase === 'question' || s.phase === 'reveal') && <HostQuestion c={c} s={s} />}
@@ -176,7 +181,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Ekip toplanıyor <span className="wave">👋</span></h1>
       </div>
-      <span className="pill"><Clock3 size={16} /> {s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'
+      <span className="pill"><Clock3 size={16} /> {isFamilyGame(s.gameId) ? familyLobbyPill(s) : s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'
           : s.gameId === 'emoji' ? 'Her bulmaca ' + partySettings(s.settings).emojiTime + ' saniye'
           : s.gameId === 'agent' ? 'Aranızdaki ajanı bulun'
           : s.gameId === 'lingo' ? 'Her kelime ' + wordSettings(s.settings).lingoTime + ' saniye'
@@ -228,7 +233,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <div className="panel-heading"><h2><Settings2 size={22} /> Oyun ayarları</h2></div>
         <LobbyPoolStatus key={s.gameId} gameId={s.gameId} />
         <GameDataStatus gameId={s.gameId} />
-        {isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
+        {isFamilyGame(s.gameId) ? <FamilyLobbySettings c={c} s={s} /> : isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
         <div className="setting-group">
           <h3>Kategori</h3>
           <div className="category-options">

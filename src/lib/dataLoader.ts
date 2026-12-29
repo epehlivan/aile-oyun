@@ -2,6 +2,7 @@ import type { Question } from '../games/quiz/questions';
 import type { DrawWord, EmojiPuzzle, SpyWord } from '../games/party/content';
 import type { LingoWord } from '../games/words/lingoWords';
 import type { PassaClue } from '../games/words/passaparolaClues';
+import type { CityDictionaryEntry } from '../games/family/cityScoring';
 
 export interface GameData {
   quiz: Question[];
@@ -10,6 +11,7 @@ export interface GameData {
   agent: SpyWord[];
   lingo: LingoWord[];
   passaparola: PassaClue[];
+  isimsehir: CityDictionaryEntry[];
 }
 export type DataGameId = keyof GameData;
 
@@ -26,7 +28,7 @@ function changed() {
 }
 
 export function isDataGame(gameId: string): gameId is DataGameId {
-  return ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola'].includes(gameId);
+  return ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola', 'isimsehir'].includes(gameId);
 }
 
 export function bindGameData<K extends DataGameId>(gameId: K, target: GameData[K]): void {
