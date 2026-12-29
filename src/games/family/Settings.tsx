@@ -54,6 +54,7 @@ export function FamilyLobbySettings({ c, s }: { c: HostController; s: GameState 
               aria-pressed={on} onClick={() => toggle(cat.id)}><span>{cat.emoji}</span>{cat.label}</button>;
           })}
         </div>
+        {cfg.cityCategories.includes('sehir') && <p className="setting-note">Şehir: Türkiye’nin 81 ili geçerlidir. Yalnızca il bulunan harfler çıkar.</p>}
         <p className="setting-note">En az 2 kategori seç. Boş ya da yanlış cevap 0, başkasıyla aynı cevap 5, kimsede olmayan cevap 10 puan.</p>
       </div>
     </> : <>
@@ -90,7 +91,7 @@ export function FamilyLobbySettings({ c, s }: { c: HostController; s: GameState 
 export function FamilyPlayerSettings({ s }: { s: GameState }) {
   const cfg = familySettings(s.settings);
   const rows: [string, string][] = s.gameId === 'isimsehir'
-    ? [['Tur sayısı', cfg.cityRounds + ' tur'], ['Harf başına süre', cfg.cityTime + ' saniye'], ['Kategoriler', cfg.cityCategories.map(id => categoryOf(id).emoji).join(' ')]]
+    ? [['Tur sayısı', cfg.cityRounds + ' tur'], ['Harf başına süre', cfg.cityTime + ' saniye'], ['Kategoriler', cfg.cityCategories.map(id => categoryOf(id).emoji).join(' ')], ...(cfg.cityCategories.includes('sehir') ? [['Şehir', 'Türkiye’nin 81 ili'] as [string, string]] : [])]
     : [['Zorluk', MEMORY_LEVELS[cfg.memoryLevel].emoji + ' ' + MEMORY_LEVELS[cfg.memoryLevel].label], ['Tur sayısı', cfg.memoryRounds + ' tur'], ['Bakma süresi', MEMORY_LEVELS[cfg.memoryLevel].look + ' saniye']];
   return <>{rows.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</>;
 }

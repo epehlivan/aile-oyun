@@ -158,6 +158,7 @@ export const games: GameDefinition[] = [
       steps: [
         'Lobide kaç tur oynanacağını seç. Her turda farklı bir harf çıkar; harfi beğenmezseniz “Başka Harf” ile yenisini çekin.',
         'Süre başlayınca herkes kendi telefonundan o harfle başlayan cevapları yazar. Bitiren “Bitti” düğmesine basabilir.',
+        'Şehir kategorisinde Türkiye’nin 81 ili geçerlidir. Urfa, Antep, Maraş, İzmit gibi bilinen diğer adları da yazabilirsin; aynı ilin iki farklı adı aynı cevap sayılır.',
         'Süre dolunca ya da herkes bitirince bütün cevaplar büyük ekrandaki tahtada aynı anda görünür ve puanlar otomatik hesaplanır.',
         'Boş ya da yanlış cevap 0, başkasıyla aynı olan doğru cevap 5, kimsede olmayan doğru cevap 10 puan alır.',
         'Oyun doğru bir cevabı tanımazsa ev sahibi tahtadaki cevaba dokunup geçerli sayabilir.',

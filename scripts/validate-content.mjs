@@ -147,7 +147,7 @@ const { createMemoryRound, MEMORY_LEVELS } = await load('src/games/family/memory
 const { MEMORY_ITEMS } = await load('src/games/family/memoryItems.ts');
 const cityData = readData('isimsehir');
 const cityDict = buildDictionary(cityData);
-const cityMin = { isim: 5000, sehir: 2000, hayvan: 400, bitki: 300, esya: 600, ulke: 190, meslek: 300, yemek: 300 };
+const cityMin = { isim: 5000, sehir: 81, hayvan: 400, bitki: 300, esya: 600, ulke: 190, meslek: 300, yemek: 300 };
 for (const cat of CITY_CATEGORIES) {
   const entry = cityData.find(e => e.id === cat.id);
   check(entry && stringArray(entry.words) && entry.words.length >= cityMin[cat.id], 'İsim Şehir ' + cat.id + ': missing or too small');
@@ -157,9 +157,29 @@ const defaultCats = ['isim', 'sehir', 'hayvan', 'bitki', 'esya', 'ulke'];
 const pool = letterPool(cityDict, defaultCats, 15);
 check(pool.length >= 15 && !pool.includes('Ğ') && !CITY_LETTERS.includes('Ğ'), 'İsim Şehir letter pool');
 console.log('İsim Şehir letters:', pool.join(' '));
+const provinces = 'Adana Adıyaman Afyonkarahisar Ağrı Aksaray Amasya Ankara Antalya Ardahan Artvin Aydın Balıkesir Bartın Batman Bayburt Bilecik Bingöl Bitlis Bolu Burdur Bursa Çanakkale Çankırı Çorum Denizli Diyarbakır Düzce Edirne Elazığ Erzincan Erzurum Eskişehir Gaziantep Giresun Gümüşhane Hakkari Hatay Iğdır Isparta İstanbul İzmir Kahramanmaraş Karabük Karaman Kars Kastamonu Kayseri Kırıkkale Kırklareli Kırşehir Kilis Kocaeli Konya Kütahya Malatya Manisa Mardin Mersin Muğla Muş Nevşehir Niğde Ordu Osmaniye Rize Sakarya Samsun Siirt Sinop Sivas Şanlıurfa Şırnak Tekirdağ Tokat Trabzon Tunceli Uşak Van Yalova Yozgat Zonguldak'.split(' ');
+const sehirEntry = cityData.find(e => e.id === 'sehir');
+check(provinces.length === 81 && sehirEntry.words.length === 81 && provinces.every(p => sehirEntry.words.includes(p)), 'Şehir must be exactly the 81 provinces');
+for (const p of provinces) check(judgeAnswer(cityDict, 'sehir', p, p[0]).valid, 'Şehir rejected: ' + p);
+for (const [alias, target] of Object.entries(sehirEntry.aliases ?? {})) {
+  const a = judgeAnswer(cityDict, 'sehir', alias, alias[0]);
+  check(a.valid && a.key === judgeAnswer(cityDict, 'sehir', target, target[0]).key, 'Şehir alias: ' + alias);
+}
+check(Object.keys(sehirEntry.aliases ?? {}).length >= 8, 'Şehir aliases missing');
+const aliasBoard = buildBoard(cityDict, ['sehir'], 'A', { a: ['Afyon'], b: ['Afyonkarahisar'], c: ['Ankara'] });
+check(aliasBoard.totals.a === 5 && aliasBoard.totals.b === 5 && aliasBoard.totals.c === 10, 'Şehir alias scoring');
+const urfa = buildBoard(cityDict, ['sehir'], 'Ş', { a: ['Şanlıurfa'], b: ['Urfa'] });
+check(urfa.totals.b === 0 && toggleCell(urfa.board, 'b', 0).totals.a === 5, 'Şehir Urfa alias');
+for (const w of ['Paris', 'Londra', 'Kadıköy', 'Lefkoşa', 'Lefkoşe', 'Ankaralar', 'Yeni Ankara', 'Ankara şehri']) check(!judgeAnswer(cityDict, 'sehir', w, w[0]).valid, 'Şehir accepted non-province: ' + w);
+for (const cats of [defaultCats, CITY_CATEGORIES.map(c => c.id), ['sehir', 'ulke'], ['sehir', 'yemek']]) {
+  for (const n of [3, 15]) {
+    const p = letterPool(cityDict, cats, n);
+    check(p.length >= 15 && p.every(l => provinces.some(x => x[0] === l)), 'Şehir letter pool ' + cats.join(',') + ' ' + p.join(''));
+  }
+}
 const samples = {
   isim: ['Ali', 'ayşe', 'SELiM', 'Eymen', 'Ömer', 'Zeynep', 'Mehmet Ali'],
-  sehir: ['Ankara', 'istanbul', 'İzmir', 'Paris', 'Londra', 'Kadıköy', 'Çanakkale'],
+  sehir: ['Ankara', 'istanbul', 'İzmir', 'Urfa', 'Antep', 'Maraş', 'İçel', 'Afyon', 'İzmit', 'Adapazarı', 'Antakya', 'Çanakkale'],
   hayvan: ['kedi', 'Köpek', 'aslan', 'fil', 'zürafa', 'köpek balığı', 'koyun', 'tavşan'],
   bitki: ['gül', 'elma', 'papatya', 'çam', 'lale', 'domates', 'elma ağacı'],
   esya: ['masa', 'sandalye', 'kalem', 'telefon', 'kitap', 'araba', 'kaşık'],

@@ -15,7 +15,7 @@ export function categoryOf(id: CityCategory) {
   return CITY_CATEGORIES.find(c => c.id === id) ?? CITY_CATEGORIES[0];
 }
 
-export interface CityDictionaryEntry { id: CityCategory; words: string[] }
+export interface CityDictionaryEntry { id: CityCategory; words: string[]; aliases?: Record<string, string> }
 
 export const CITY_LETTERS = Array.from('ABCÇDEFGHIİJKLMNOÖPRSŞTUÜVYZ');
 
@@ -57,13 +57,15 @@ function letterClass(ch: string): string {
 export interface CityIndex {
   entries: Map<string, Set<string>>;
   counts: Record<string, number>;
+  /** Alternate spelling -> canonical answer key. */
+  aliases: Map<string, string>;
 }
 
 export type CityDictionary = Partial<Record<CityCategory, CityIndex>>;
 
 export function buildDictionary(data: CityDictionaryEntry[]): CityDictionary {
   const dict: CityDictionary = {};
-  for (const { id, words } of data) {
+  for (const { id, words, aliases } of data) {
     const entries = new Map<string, Set<string>>();
     const counts: Record<string, number> = {};
     for (const word of words) {
@@ -77,7 +79,15 @@ export function buildDictionary(data: CityDictionaryEntry[]): CityDictionary {
         counts[letter] = (counts[letter] ?? 0) + 1;
       }
     }
-    dict[id] = { entries, counts };
+    const aliasMap = new Map<string, string>();
+    for (const [alias, target] of Object.entries(aliases ?? {})) {
+      const key = answerKey(alias), canonical = answerKey(target);
+      if (!key || !entries.has(canonical) || entries.has(key)) continue;
+      // Aliases are accepted but do not open up a letter on their own.
+      entries.set(key, new Set([letterClass(initialOf(alias))]));
+      aliasMap.set(key, canonical);
+    }
+    dict[id] = { entries, counts, aliases: aliasMap };
   }
   return dict;
 }
@@ -113,6 +123,7 @@ function known(index: CityIndex, category: CityCategory, text: string, letter: s
   const folded = foldText(text);
   const key = folded.replace(/ /g, '');
   if (lookup(index, key, letter)) return true;
+  if (category === 'sehir') return false;
   const parts = folded.split(' ');
   if (category === 'isim' && parts.length === 2) {
     return lookup(index, parts[0], letter) && index.entries.has(parts[1]);
@@ -121,9 +132,9 @@ function known(index: CityIndex, category: CityCategory, text: string, letter: s
     const last = parts[parts.length - 1];
     const head = parts.slice(0, -1).join('');
     if (SUFFIXES[category]?.includes(last) && lookup(index, head, letter)) return true;
-    if (parts.length === 2 && MODIFIERS.has(parts[0]) && category !== 'sehir' && category !== 'ulke' && index.entries.has(last)) return true;
+    if (parts.length === 2 && MODIFIERS.has(parts[0]) && category !== 'ulke' && index.entries.has(last)) return true;
   }
-  if (category !== 'isim' && category !== 'sehir' && category !== 'ulke') {
+  if (category !== 'isim' && category !== 'ulke') {
     const plural = key.match(/^(.{3,})(lar|ler)$/);
     if (plural && lookup(index, plural[1], letter)) return true;
   }
@@ -132,8 +143,9 @@ function known(index: CityIndex, category: CityCategory, text: string, letter: s
 
 export function judgeAnswer(dict: CityDictionary, category: CityCategory, text: string, letter: string): Pick<CityCell, 'text' | 'key' | 'auto' | 'valid' | 'reason'> {
   const clean = text.trim().replace(/\s+/g, ' ').slice(0, 40);
-  const key = answerKey(clean);
-  if (!key) return { text: '', key: '', auto: false, valid: false, reason: 'empty' };
+  const raw = answerKey(clean);
+  if (!raw) return { text: '', key: '', auto: false, valid: false, reason: 'empty' };
+  const key = dict[category]?.aliases.get(raw) ?? raw;
   const start = startsWithLetter(clean, letter);
   if (start === 'no') return { text: clean, key, auto: false, valid: false, reason: 'letter' };
   const index = dict[category];
@@ -196,14 +208,18 @@ export function letterStrength(dict: CityDictionary, categories: CityCategory[],
   return min * 2 + avg;
 }
 
-/** Letters with enough answers, strongest first, at least 18 of them. */
+const LETTER_MIN: Partial<Record<CityCategory, number>> = { sehir: 1, ulke: 1 };
+
+/** Letters with enough answers, strongest first. With Şehir on, only letters that start a Turkish province. */
 export function letterPool(dict: CityDictionary, categories: CityCategory[], rounds: number): string[] {
-  const ranked = CITY_LETTERS
-    .map(letter => ({ letter, score: letterStrength(dict, categories, letter), min: Math.min(...categories.map(c => dict[c]?.counts[letter] ?? 0)) }))
+  const count = (c: CityCategory, l: string) => dict[c]?.counts[l] ?? 0;
+  const candidates = categories.includes('sehir') ? CITY_LETTERS.filter(l => count('sehir', l) > 0) : CITY_LETTERS;
+  const ranked = candidates
+    .map(letter => ({ letter, score: letterStrength(dict, categories, letter) }))
     .sort((a, b) => b.score - a.score);
-  const good = ranked.filter(r => categories.every(c => (dict[c]?.counts[r.letter] ?? 0) >= (c === 'ulke' ? 1 : 6)));
-  const want = Math.min(CITY_LETTERS.length, Math.max(18, rounds + 4));
-  const chosen = good.length >= want ? good : ranked.slice(0, want);
+  const good = ranked.filter(r => categories.every(c => count(c, r.letter) >= (LETTER_MIN[c] ?? 6)));
+  const want = Math.min(candidates.length, Math.max(18, rounds + 4));
+  const chosen = good.length >= want ? good : [...good, ...ranked.filter(r => !good.includes(r))].slice(0, want);
   return chosen.map(r => r.letter);
 }
 

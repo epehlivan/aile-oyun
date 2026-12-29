@@ -110,7 +110,7 @@ function CityForm({ c, s, f }: { c: PlayerController; s: GameState; f: CityPubli
             <span className="city-field-label"><i>{info.emoji}</i>{info.label}</span>
             <input ref={el => { inputs.current[i] = el; }} value={v} maxLength={40} autoComplete="off" autoCorrect="off" spellCheck={false}
               autoCapitalize="sentences" enterKeyHint={i === f.categories.length - 1 ? 'done' : 'next'}
-              placeholder={f.letter + '…'} data-testid={'city-input-' + cat}
+              placeholder={cat === 'sehir' ? f.letter + '… (Türkiye ili)' : f.letter + '…'} data-testid={'city-input-' + cat}
               onChange={e => change(i, e.target.value)}
               onBlur={() => { if (pending.current) send('city_draft'); }}
               onKeyDown={e => {
