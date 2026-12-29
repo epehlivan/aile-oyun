@@ -64,9 +64,9 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
     </> : <>
       <Choices title="Soru Seti" columns={2} value={cfg.passaSet} onChange={passaSet => set({ passaSet })}
         options={passaSets.map(x => ({ value: x.id, label: x.label, emoji: x.emoji }))} />
-      <Choices title="Harf Başına Süre" value={cfg.passaTime} onChange={passaTime => set({ passaTime })}
-        options={([15, 20, 25] as const).map(n => ({ value: n, label: n + ' sn' }))} />
-      <p className="setting-note">Herkes aynı anda yarışır. Her harf için kullanılmamış ipuçları seçilir; seçtiğin sette yenileri bitince diğer setlerden devam edilir. Pas geçilen harfler, Z’den sonra ikinci turda yeniden sorulur.</p>
+      <Choices title="Toplam Süre" value={cfg.passaTime === 90 || cfg.passaTime === 180 ? cfg.passaTime : 120} onChange={passaTime => set({ passaTime })}
+        options={([90, 120, 180] as const).map(n => ({ value: n, label: n + ' sn' }))} />
+      <p className="setting-note">Herkes kendi çemberinde ilerler ve toplam süre boyunca cevaplar. Pas deyince hemen sonraki soruya geçilir; pas geçilen harfler süre bitmeden ikinci turda yeniden sorulur.</p>
     </>}
     <button className="btn btn-primary btn-lg full start-btn"
       disabled={online === 0 || c.status !== 'connected' || !dataReady}
@@ -91,7 +91,7 @@ export function WordPlayerSettings({ s }: { s: GameState }) {
       ]
     : [
         ['Soru seti', set ? set.emoji + ' ' + set.label : ''],
-        ['Harf başına süre', cfg.passaTime + ' saniye'],
+        ['Toplam süre', (cfg.passaTime === 90 || cfg.passaTime === 180 ? cfg.passaTime : 120) + ' saniye'],
         ['Harf sayısı', '26 harf'],
       ];
   return <>{rows.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</>;

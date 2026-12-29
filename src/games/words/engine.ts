@@ -126,7 +126,7 @@ export function startWords(s: S): S {
     },
     wordsSecret: { deck, answer: '', accepted: [] },
   };
-  return kind === 'lingo' ? beginLingo(base, 0) : beginLetter(base, 0, 1);
+  return kind === 'lingo' ? beginLingo(base, 0) : beginPassaGame(base);
 }
 
 function eliminationFields(e: LingoElimination) {
@@ -407,6 +407,28 @@ export function wordsMessage(s: S, event: string, payload: any): S {
 
   // Voice transcripts are checked by the host without revealing the answer.
   // Unrecognized speech never counts as a wrong answer.
+  if (event === 'passa_voice' && w.passaRuns) {
+    if (w.kind !== 'passaparola') return s;
+    const run = w.passaRuns[id];
+    if (!run || run.done) return s;
+    if (Date.now() >= run.endsAt) return maybeFinishPassa(finishPassaPlayer(s, id, 'timeout'));
+    if (payload.final !== true) return s;
+    if (typeof payload.seq === 'number' && payload.seq !== run.seq) return s;
+    const secret = sec.passaRuns?.[id];
+    if (!secret) return s;
+    const transcripts: unknown[] = Array.isArray(payload.transcripts) ? payload.transcripts.slice(0, 6) : [];
+    const texts = transcripts.filter((t): t is string => typeof t === 'string').map(t => t.slice(0, 200));
+    if (!texts.length) return s;
+    let sawPass = false;
+    for (const transcript of texts) {
+      const match = matchSpokenPassa(transcript, { answer: secret.answer, acceptedAnswers: secret.accepted });
+      if (match.kind === 'correct') return maybeFinishPassa(applyPassaOutcome(s, id, 'correct', transcript, requestId));
+      if (match.kind === 'pass') sawPass = true;
+    }
+    if (sawPass) return maybeFinishPassa(applyPassaOutcome(s, id, 'pass', texts[0], requestId));
+    if (texts.every(t => isPassaNoise(t))) return s;
+    return maybeFinishPassa(applyPassaOutcome(s, id, 'wrong', texts[0], requestId));
+  }
   if (event === 'passa_voice') {
     if (w.kind !== 'passaparola' || w.responses[id]?.status !== 'thinking') return s;
     if (s.endsAt && now > s.endsAt) return endLetter(s);
@@ -469,6 +491,21 @@ export function wordsMessage(s: S, event: string, payload: any): S {
     }, 2400);
   }
 
+  if ((event === 'passa_answer' || event === 'passa_pass') && w.kind === 'passaparola' && w.passaRuns) {
+    const run = w.passaRuns[id];
+    if (!run || run.done) return s;
+    if (Date.now() >= run.endsAt) return maybeFinishPassa(finishPassaPlayer(s, id, 'timeout'));
+    if (typeof payload.seq === 'number' && payload.seq !== run.seq) return s;
+    if (event === 'passa_pass') return maybeFinishPassa(applyPassaOutcome(s, id, 'pass', '', requestId));
+    if (typeof payload.text !== 'string') return s;
+    const text = payload.text.trim().slice(0, 80);
+    if (!normalize(text)) return s;
+    if (normalize(text) === 'pas') return maybeFinishPassa(applyPassaOutcome(s, id, 'pass', text, requestId));
+    const secret = sec.passaRuns?.[id];
+    if (!secret) return s;
+    const ok = matchesPassa(text, { answer: secret.answer, acceptedAnswers: secret.accepted });
+    return maybeFinishPassa(applyPassaOutcome(s, id, ok ? 'correct' : 'wrong', text, requestId));
+  }
   if ((event === 'passa_answer' || event === 'passa_pass') && w.kind === 'passaparola') {
     const response = w.responses[id];
     if (!response || response.status !== 'thinking') return s;
@@ -569,6 +606,14 @@ export function wordsAction(s: S, action: string): S {
   if (w.stage !== 'playing') return s;
   if (action === 'skip') {
     if (w.kind === 'lingo') return w.turn ? endLingoTurn(s, 'skipped') : endLingo(s);
+    if (w.passaRuns) {
+      let next = s;
+      for (const id of s.participants) {
+        const run = next.words?.passaRuns?.[id];
+        if (run && !run.done) next = applyPassaOutcome(next, id, 'pass', '', '');
+      }
+      return maybeFinishPassa(next);
+    }
     return endLetter(s, true);
   }
   return s;
@@ -577,6 +622,7 @@ export function wordsAction(s: S, action: string): S {
 export function wordsTick(s: S, now: number): S {
   const w = s.words;
   if (s.phase !== 'party' || !w) return s;
+  if (w.kind === 'passaparola' && w.passaRuns) return tickPassa(s, now);
   if (w.kind === 'lingo') {
     // Move a game saved by the previous simultaneous version into the spotlight flow.
     if (!w.turn && w.stage === 'playing') {
@@ -601,4 +647,227 @@ export function wordsTick(s: S, now: number): S {
     return w.kind === 'lingo' ? endLingo(s) : endLetter(s);
   }
   return s;
+}
+
+// ---- Harf Çemberi: each player has their own wheel and a shared-length total clock. ----
+
+export function passaDurationMs(s: { settings: Settings }): number {
+  const t = wordSettings(s.settings).passaTime;
+  const seconds = t === 90 || t === 180 ? t : 120;
+  return seconds * 1000;
+}
+
+function emptyRun(now: number, duration: number): import('./types').PassaRun {
+  return {
+    letters: WHEEL_LETTERS.map(() => 'pending'),
+    letterIndex: 0,
+    pass: 1,
+    clue: '',
+    first: WHEEL_LETTERS[0],
+    done: false,
+    startedAt: now,
+    endsAt: now + duration,
+    remainingMs: duration,
+    correct: 0,
+    seq: 0,
+    feedback: '',
+    feedbackKind: '',
+    feedbackId: '',
+    shownAnswer: null,
+  };
+}
+
+function drawPassaClue(s: S, deck: string[], index: number): { clue: typeof passaClues[number]; deck: string[] } {
+  const nextDeck = [...deck];
+  let clue = passaClues.find(c => c.id === nextDeck[index]);
+  if (!clue) {
+    const letter = WHEEL_LETTERS[index];
+    const selectedSet = wordSettings(s.settings).passaSet;
+    const pool = passaClues.filter(c => c.letter === letter);
+    clue = pickUnusedItems('passaparola', pool, c => c.id, 1, {
+      priority: c => selectedSet === 'mixed' || c.set === selectedSet ? 0 : 1,
+    }).picked[0];
+    nextDeck[index] = clue.id;
+  }
+  markUsed('passaparola', [clue.id]);
+  return { clue, deck: nextDeck };
+}
+
+function presentPassa(s: S, id: string, index: number, pass: 1 | 2): S {
+  const w = s.words!;
+  const runs = { ...(w.passaRuns ?? {}) };
+  const run = runs[id];
+  const secrets = { ...(s.wordsSecret?.passaRuns ?? {}) };
+  const secret = secrets[id] ?? { deck: WHEEL_LETTERS.map(() => ''), answer: '', accepted: [] };
+  const drawn = drawPassaClue(s, secret.deck, index);
+  secrets[id] = { deck: drawn.deck, answer: drawn.clue.answer, accepted: drawn.clue.acceptedAnswers };
+  runs[id] = {
+    ...run,
+    letterIndex: index,
+    pass,
+    clue: drawn.clue.clue,
+    first: drawn.clue.letter,
+    seq: run.seq + 1,
+  };
+  return {
+    ...s,
+    wordsSecret: { ...s.wordsSecret!, passaRuns: secrets },
+    words: { ...w, passaRuns: runs },
+  };
+}
+
+function beginPassaGame(s: S): S {
+  const base = roundBase(s, 0);
+  const now = Date.now();
+  const duration = passaDurationMs(base);
+  const runs: Record<string, import('./types').PassaRun> = {};
+  const secrets: Record<string, { deck: string[]; answer: string; accepted: string[] }> = {};
+  for (const id of base.participants) {
+    runs[id] = emptyRun(now, duration);
+    secrets[id] = { deck: WHEEL_LETTERS.map(() => ''), answer: '', accepted: [] };
+  }
+  let next: S = {
+    ...base,
+    startedAt: now,
+    endsAt: 0,
+    duration,
+    wordsSecret: { deck: [], answer: '', accepted: [], passaRuns: secrets },
+    words: {
+      ...emptyPublic('passaparola'),
+      total: WHEEL_LETTERS.length,
+      passaRuns: runs,
+      responses: {},
+    },
+  };
+  for (const id of base.participants) next = presentPassa(next, id, 0, 1);
+  sound.play('go');
+  return next;
+}
+
+function nextPassaIndex(run: import('./types').PassaRun): { index: number; pass: 1 | 2 } | null {
+  if (run.pass === 1) {
+    if (run.letterIndex + 1 < WHEEL_LETTERS.length) return { index: run.letterIndex + 1, pass: 1 };
+    const firstPassed = run.letters.findIndex(l => l === 'passed');
+    return firstPassed >= 0 ? { index: firstPassed, pass: 2 } : null;
+  }
+  const nextPassed = run.letters.findIndex((l, i) => i > run.letterIndex && l === 'passed');
+  return nextPassed >= 0 ? { index: nextPassed, pass: 2 } : null;
+}
+
+function finishPassaPlayer(s: S, id: string, reason: 'done' | 'timeout'): S {
+  const w = s.words!;
+  const runs = { ...(w.passaRuns ?? {}) };
+  const run = runs[id];
+  if (!run || run.done) return s;
+  const now = Date.now();
+  const remainingMs = reason === 'timeout' ? 0 : Math.max(0, run.endsAt - now);
+  const letters = run.letters.map(l => l === 'pending' || l === 'passed' ? 'missed' : l) as typeof run.letters;
+  // Passed letters that never came back are simply unfinished; leave them yellow if time remains and wheel completed? 
+  // If the wheel is complete, passed letters were already resolved on pass 2.
+  const kept = reason === 'done' ? run.letters : letters;
+  runs[id] = {
+    ...run,
+    letters: kept,
+    done: true,
+    remainingMs,
+    feedbackKind: reason === 'timeout' ? 'done' : run.feedbackKind,
+    feedback: reason === 'timeout' ? 'Süre doldu!' : run.feedback,
+    feedbackId: reason === 'timeout' ? uid() : run.feedbackId,
+  };
+  const durationSec = Math.max(1, Math.round((run.endsAt - run.startedAt) / 1000));
+  const bonus = Math.round((remainingMs / 1000) * 99 / durationSec);
+  const players = bonus > 0
+    ? s.players.map(p => p.playerId === id ? { ...p, score: p.score + bonus } : p)
+    : s.players;
+  return { ...s, players, words: { ...w, passaRuns: runs } };
+}
+
+function maybeFinishPassa(s: S): S {
+  const runs = s.words?.passaRuns ?? {};
+  const ids = s.participants.filter(id => runs[id]);
+  if (!ids.length) return s;
+  if (ids.every(id => runs[id].done)) return finishWords(s);
+  return s;
+}
+
+function advancePassa(s: S, id: string): S {
+  const run = s.words?.passaRuns?.[id];
+  if (!run || run.done) return s;
+  const next = nextPassaIndex(run);
+  if (!next) return maybeFinishPassa(finishPassaPlayer(s, id, 'done'));
+  return presentPassa(s, id, next.index, next.pass);
+}
+
+function tickPassa(s: S, now: number): S {
+  const w = s.words;
+  if (!w || w.kind !== 'passaparola' || s.phase !== 'party') return s;
+  let next = s;
+  for (const id of s.participants) {
+    const run = next.words?.passaRuns?.[id];
+    if (run && !run.done && now >= run.endsAt) next = finishPassaPlayer(next, id, 'timeout');
+  }
+  return maybeFinishPassa(next);
+}
+
+const passaFillers = new Set([
+  'ee', 'eee', 'eeee', 'ii', 'iii', 'iii', 'hmm', 'hm', 'himm', 'sey', 'yani', 'iste', 'hı', 'hi', 'mmm', 'mm', 'eh', 'ah', 'of', 'ya',
+]);
+
+function isPassaNoise(text: string): boolean {
+  const n = normalize(text);
+  if (!n) return true;
+  const tokens = n.split(' ').filter(Boolean);
+  if (!tokens.length) return true;
+  if (tokens.every(t => passaFillers.has(t) || /^(e+|i+|h+m*|m+)$/.test(t))) return true;
+  if (n.replace(/ /g, '').length < 2) return true;
+  return false;
+}
+
+function applyPassaOutcome(s: S, id: string, kind: 'correct' | 'wrong' | 'pass', _heard: string, requestId: string): S {
+  const w = s.words!;
+  const run = w.passaRuns?.[id];
+  if (!run || run.done) return s;
+  const secret = s.wordsSecret?.passaRuns?.[id];
+  const answer = secret?.answer ?? '';
+  const letters = [...run.letters];
+  let players = s.players;
+  let feedback = '';
+  let feedbackKind: import('./types').PassaRun['feedbackKind'] = '';
+  let shownAnswer: string | null = null;
+  let correct = run.correct;
+  if (kind === 'pass') {
+    letters[run.letterIndex] = run.pass === 1 ? 'passed' : 'missed';
+    feedback = run.pass === 1 ? 'Pas! Bu harf sonra tekrar gelecek.' : 'Pas geçildi.';
+    feedbackKind = 'pass';
+    sound.play('click');
+  } else if (kind === 'correct') {
+    letters[run.letterIndex] = 'correct';
+    correct += 1;
+    feedback = 'Doğru!';
+    feedbackKind = 'correct';
+    shownAnswer = answer;
+    players = award(players, id, 100, Math.max(0, Date.now() - run.startedAt));
+    sound.play('correct');
+  } else {
+    letters[run.letterIndex] = 'missed';
+    feedback = 'Yanlış! Doğru cevap: ' + answer;
+    feedbackKind = 'wrong';
+    shownAnswer = answer;
+    players = players.map(p => p.playerId === id ? { ...p, streak: 0 } : p);
+    sound.play('wrong');
+  }
+  const processed = requestId ? [...w.processed, requestId].slice(-200) : w.processed;
+  let next: S = {
+    ...s,
+    players,
+    words: {
+      ...w,
+      processed,
+      passaRuns: {
+        ...w.passaRuns,
+        [id]: { ...run, letters, correct, feedback, feedbackKind, feedbackId: uid(), shownAnswer },
+      },
+    },
+  };
+  return advancePassa(next, id);
 }

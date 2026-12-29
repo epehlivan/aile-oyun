@@ -7,7 +7,7 @@ export interface WordSettings {
   lingoTime: 60 | 90 | 120;
   lingoLevel: 'aile' | 'cocuk' | 'zor';
   passaSet: 'mixed' | 'genel' | 'cocuk' | 'gunluk';
-  passaTime: 15 | 20 | 25;
+  passaTime: 90 | 120 | 180;
 }
 
 export const defaultWordSettings: WordSettings = {
@@ -16,7 +16,7 @@ export const defaultWordSettings: WordSettings = {
   lingoTime: 90,
   lingoLevel: 'aile',
   passaSet: 'mixed',
-  passaTime: 20,
+  passaTime: 120,
 };
 
 export interface LingoGuess {
@@ -51,6 +51,25 @@ export interface PassaResponse {
   feedbackId: string;
 }
 
+/** One player's own Harf Çemberi wheel, clock and current clue. */
+export interface PassaRun {
+  letters: LetterStatus[];
+  letterIndex: number;
+  pass: 1 | 2;
+  clue: string;
+  first: string;
+  done: boolean;
+  startedAt: number;
+  endsAt: number;
+  remainingMs: number;
+  correct: number;
+  seq: number;
+  feedback: string;
+  feedbackKind: '' | 'correct' | 'wrong' | 'pass' | 'done';
+  feedbackId: string;
+  shownAnswer: string | null;
+}
+
 export interface LingoElimination {
   contestants: string[];
   eliminatedIds: string[];
@@ -78,6 +97,7 @@ export interface WordPublic {
   letters: LetterStatus[];
   clue: string;
   responses: Record<string, PassaResponse>;
+  passaRuns?: Record<string, PassaRun>;
   closeAt: number;
   processed: string[];
 }
@@ -87,6 +107,7 @@ export interface WordSecret {
   deck: string[];
   answer: string;
   accepted: string[];
+  passaRuns?: Record<string, { deck: string[]; answer: string; accepted: string[] }>;
 }
 
 export function isWordGame(id: string): boolean {

@@ -40,6 +40,7 @@ export function matchSpokenPassa(transcript: string, clue: Pick<PassaClue, 'answ
     }
   }
   if (passPhrases.has(stripped)) return { kind: 'pass' };
+  if (stripped !== text && matchesPassa(stripped, clue)) return { kind: 'correct', answer: clue.answer };
 
   const tokens = stripped.split(' ');
   if (tokens.some(t => negations.has(t))) return { kind: 'none' };

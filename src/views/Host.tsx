@@ -185,7 +185,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
           : s.gameId === 'emoji' ? 'Her bulmaca ' + partySettings(s.settings).emojiTime + ' saniye'
           : s.gameId === 'agent' ? 'Aranızdaki ajanı bulun'
           : s.gameId === 'lingo' ? 'Her kelime ' + wordSettings(s.settings).lingoTime + ' saniye'
-          : s.gameId === 'passaparola' ? 'Her harf ' + wordSettings(s.settings).passaTime + ' saniye' : 'Her soru 20 saniye'}</span>
+          : s.gameId === 'passaparola' ? 'Toplam ' + (wordSettings(s.settings).passaTime === 90 || wordSettings(s.settings).passaTime === 180 ? wordSettings(s.settings).passaTime : 120) + ' saniye' : 'Her soru 20 saniye'}</span>
     </div>
 
     <div className="lobby-grid">

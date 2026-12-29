@@ -278,3 +278,34 @@
  .game-wheel-art > span:nth-child(4) { bottom: -11px; }
  .game-wheel-art > span:nth-child(5) { left: -11px; }
 }
+
+.pp-total-clock { position: relative; display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 14px 12px; border-radius: 16px; background: #0f172acc; border: 1px solid #ffffff33; overflow: hidden; min-width: 150px; }
+.pp-total-clock .pp-total-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; margin-right: 4px; }
+.pp-total-clock strong { font-size: 34px; line-height: 1; }
+.pp-total-clock.big strong { font-size: 52px; }
+.pp-total-clock.compact strong { font-size: 28px; }
+.pp-total-clock i { position: absolute; left: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #34d399, #fde047); }
+.pp-total-clock.urgent { border-color: #fb7185; color: #fecdd3; }
+.pp-total-clock.urgent i { background: #f43f5e; }
+.pp-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 12px; }
+.pp-multi-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.pp-multi-card header { display: flex; align-items: center; gap: 10px; }
+.pp-multi-card header div { flex: 1; display: flex; flex-direction: column; }
+.pp-multi-card.wrong { outline: 3px solid #f43f5e; }
+.pp-multi-card.correct { outline: 3px solid #34d399; }
+.pp-mini-wheel { width: min(100%, 280px); margin: 0 auto; }
+.pp-mini-wheel .pp-wheel { width: 100%; }
+.pp-mini-wheel .pp-clue, .pp-mini-wheel .pp-live-status { display: none; }
+.pp-multi-feedback { margin: 0; font-weight: 700; text-align: center; }
+.pp-multi-feedback.wrong, .pp-phone-feedback.wrong { color: #fecdd3; }
+.pp-multi-feedback.correct, .pp-phone-feedback.correct { color: #a7f3d0; }
+.pp-phone-wheel { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0; }
+.pp-phone-chip { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #1e1b4b; border: 1px solid #ffffff33; }
+.pp-phone-chip.correct { background: #059669; }
+.pp-phone-chip.passed { background: #f59e0b; color: #422006; }
+.pp-phone-chip.missed { background: #e11d48; }
+.pp-phone-chip.active { background: #fde047; color: #172554; }
+.pp-phone-feedback { margin: 8px 0; padding: 10px 12px; border-radius: 14px; font-weight: 800; text-align: center; background: #ffffff14; }
+.pp-phone-feedback.wrong { background: #e11d4833; }
+.pp-phone-feedback.correct { background: #05966933; }
+.pp-phone-feedback.pass { background: #f59e0b33; }
