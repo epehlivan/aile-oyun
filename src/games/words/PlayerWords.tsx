@@ -6,7 +6,7 @@ import { sound } from '../../lib/sound';
 import { Leaderboard } from '../../components/ui';
 import type { GameState } from '../types';
 import type { PassaRun } from './types';
-import { WHEEL_LETTERS } from './passaparolaClues';
+import { PassaWheel } from './HostWords';
 import { useLingoAudioLifecycle } from './LingoReveal';
 import { PlayerLingo } from './PlayerLingo';
 import { LingoSpectator } from './Elimination';
@@ -165,12 +165,8 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       <PassaPhoneClock run={run} offset={c.offset} />
     </div>
 
-    <div className="pp-phone-wheel" aria-hidden="false">
-      {WHEEL_LETTERS.map((letter, i) => {
-        const st = run.letters[i];
-        const current = i === run.letterIndex && !run.done;
-        return <span key={letter} className={'pp-phone-chip ' + st + (current ? ' active' : '')}>{letter}</span>;
-      })}
+    <div className="pp-phone-circle">
+      <PassaWheel run={run} showClue={false} />
     </div>
 
     {run.feedback && <div className={'pp-phone-feedback ' + run.feedbackKind} aria-live="assertive">{run.feedback}</div>}
@@ -180,8 +176,7 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       <h2>{run.feedbackKind === 'done' || run.remainingMs === 0 ? 'Süre doldu!' : 'Çember tamamlandı!'}</h2>
       <p className="muted">{run.correct} doğru cevap. Diğer oyuncular bekleniyor.</p>
     </div> : <>
-      <div className="pp-phone-card glass">
-        <div className="pp-phone-letter active">{run.first}</div>
+      <div className="pp-phone-card glass pp-phone-clue-only">
         <p>{run.clue}</p>
       </div>
       <div className="pp-phone-answer-area">

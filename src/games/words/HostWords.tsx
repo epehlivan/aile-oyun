@@ -61,7 +61,7 @@ function PassaClock({ run, offset = 0, big = false }: { run: PassaRun; offset?: 
   </div>;
 }
 
-function PassaWheel({ run, showClue }: { run: PassaRun; showClue: boolean }) {
+export function PassaWheel({ run, showClue }: { run: PassaRun; showClue: boolean }) {
   return <div className="pp-wheel" aria-label="Harf Çemberi">
     <svg className="pp-rings" viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="50" cy="50" r="44" className="pp-ring-outer" />

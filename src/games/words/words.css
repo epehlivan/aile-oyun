@@ -309,3 +309,16 @@
 .pp-phone-feedback.wrong { background: #e11d4833; }
 .pp-phone-feedback.correct { background: #05966933; }
 .pp-phone-feedback.pass { background: #f59e0b33; }
+
+.pp-phone-circle { width: min(100%, 236px, 34dvh); margin: 2px auto 0; }
+.pp-phone-circle .pp-wheel { width: 100%; }
+.pp-phone-circle .pp-live-status { display: none; }
+.pp-phone-clue-only { padding: 12px 14px; gap: 0; margin-top: 6px; }
+.pp-phone-clue-only p { font-size: 18px; line-height: 1.35; }
+.wg-passa .pp-phone-answer-area { margin-top: 6px; }
+.wg-passa .pp-input { padding: 11px; }
+.wg-passa .pp-mic { min-height: 0; }
+
+.wg-passa.wg-player { gap: 6px; }
+.wg-passa .pp-phone-feedback { margin: 4px 0; padding: 7px 10px; }
+.wg-passa .pp-voice .pp-mic { padding-top: 8px; padding-bottom: 8px; }
