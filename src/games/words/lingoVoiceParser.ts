@@ -1,177 +1,197 @@
 import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
-
-const letters: Record<string, string> = {
-  a: 'A', b: 'B', be: 'B', c: 'C', ce: 'C', ç: 'Ç', çe: 'Ç',
-  d: 'D', de: 'D', e: 'E', f: 'F', fe: 'F', g: 'G', ge: 'G',
-  ğ: 'Ğ', ğe: 'Ğ', h: 'H', he: 'H', ı: 'I', i: 'İ', j: 'J', je: 'J',
-  k: 'K', ke: 'K', ka: 'K', l: 'L', le: 'L', m: 'M', me: 'M',
-  n: 'N', ne: 'N', o: 'O', ö: 'Ö', p: 'P', pe: 'P', r: 'R', re: 'R',
-  s: 'S', se: 'S', ş: 'Ş', şe: 'Ş', t: 'T', te: 'T', u: 'U', ü: 'Ü',
-  v: 'V', ve: 'V', y: 'Y', ye: 'Y', z: 'Z', ze: 'Z',
-};
+import { LINGO_DICTIONARY } from './lingoDictionary';
 
 const fillers = new Set([
-  'kelime', 'kelimem', 'kelimesi', 'tahminim', 'tahmin', 'tahminimiz', 'cevabım', 'cevap',
-  'cevabımız', 'benim', 'bence', 'sanırım', 'galiba', 'eee', 'eeee', 'ee', 'ııı',
-  'hmm', 'hm', 'şey', 'evet', 'yani', 'harf', 'harfi', 'heceliyorum', 'heceleyeyim',
-  'diyorum', 'olsun', 'tamam', 'lütfen',
+  'kelime', 'kelimem', 'kelimesi', 'kelimeyi', 'tahminim', 'tahmin', 'tahminimiz', 'cevabım', 'cevap',
+  'cevabımız', 'benim', 'bence', 'sanırım', 'galiba', 'acaba', 'eee', 'eeee', 'ee', 'ııı', 'ıı',
+  'hmm', 'hm', 'şey', 'yani', 'işte', 'hadi', 'haydi', 'tamam', 'lütfen', 'diyorum', 'olsun',
+  'bir', 'bu', 'şu', 'o', 've', 'de', 'da', 'mi', 'mı', 'mu', 'mü', 'ya', 'peki', 'evet',
 ]);
 
-export interface ParsedLingoVoice {
-  kind: 'empty' | 'word' | 'spelling' | 'combined' | 'clear' | 'unknown';
-  text: string;
-  spelling: string;
-  unknown: string[];
+const dictionary: string[] = LINGO_DICTIONARY.split(' ');
+const dictionarySet = new Set(dictionary);
+const byFirst = new Map<string, string[]>();
+for (const word of dictionary) {
+  const first = Array.from(word)[0];
+  const list = byFirst.get(first);
+  if (list) list.push(word);
+  else byFirst.set(first, [word]);
 }
 
-function isWord(token: string): boolean {
-  const chars = Array.from(turkishUpper(token));
-  return chars.length === 5 && chars.every(c => TURKISH_ALPHABET.includes(c));
+const suffixes = [
+  'LER', 'LAR', 'LERİ', 'LARI', 'LERİN', 'LARIN',
+  'İ', 'I', 'U', 'Ü', 'E', 'A', 'Yİ', 'YI', 'YU', 'YÜ', 'YE', 'YA',
+  'DE', 'DA', 'TE', 'TA', 'DEN', 'DAN', 'TEN', 'TAN',
+  'İN', 'IN', 'UN', 'ÜN', 'NİN', 'NIN', 'NUN', 'NÜN',
+  'İM', 'IM', 'UM', 'ÜM', 'Sİ', 'SI', 'SU', 'SÜ',
+  'DİR', 'DIR', 'DUR', 'DÜR', 'TİR', 'TIR', 'TUR', 'TÜR',
+  'DEKİ', 'DAKİ', 'LE', 'LA', 'YLE', 'YLA', 'CE', 'CA',
+].sort((a, b) => b.length - a.length);
+
+export function isDictionaryWord(word: string): boolean {
+  return dictionarySet.has(word);
 }
 
-export function analyzeLingoVoice(transcript: string): ParsedLingoVoice {
+/** Fold Turkish letters to plain Latin counterparts (missing diacritics, ı/i confusion). */
+function fold(word: string): string {
+  return word
+    .replace(/Ç/g, 'C').replace(/Ğ/g, 'G').replace(/İ/g, 'I').replace(/Ö/g, 'O')
+    .replace(/Ş/g, 'S').replace(/Ü/g, 'U').replace(/Â/g, 'A').replace(/Î/g, 'I').replace(/Û/g, 'U');
+}
+
+function lettersOnly(token: string): string {
+  return Array.from(turkishUpper(token)).filter(ch => TURKISH_ALPHABET.includes(ch)).join('');
+}
+
+function distance(a: string, b: string, limit: number): number {
+  const x = Array.from(a);
+  const y = Array.from(b);
+  if (Math.abs(x.length - y.length) > limit) return limit + 1;
+  let prev = Array.from({ length: y.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= y.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > limit) return limit + 1;
+    prev = cur;
+  }
+  return prev[y.length];
+}
+
+export interface SpokenLingoWord {
+  kind: 'empty' | 'clear' | 'word' | 'unknown';
+  /** Resolved five-letter guess (upper case), when kind === 'word'. */
+  word: string;
+  /** True when the guess was corrected from a near-miss. */
+  snapped: boolean;
+  /** Cleaned text that was heard, for feedback. */
+  heard: string;
+}
+
+function tokenize(transcript: string): string[] {
   const normalized = transcript.normalize('NFC').toLocaleLowerCase('tr-TR')
-    .replace(/[^a-zçğıöşü0-9]+/g, ' ').trim();
-  const raw = normalized ? normalized.split(/\s+/) : [];
-  const tokens: string[] = [];
-  for (let i = 0; i < raw.length; i++) {
-    const t = raw[i];
-    if (t === 'yumuşak' && (raw[i + 1] === 'ge' || raw[i + 1] === 'g' || raw[i + 1] === 'ğe')) {
-      tokens.push('ğe');
-      i++;
-      continue;
-    }
-    if (t === 'yumuşakge') { tokens.push('ğe'); continue; }
-    if (t === 'noktalı' && raw[i + 1] === 'i') { tokens.push('i'); i++; continue; }
-    if (t === 'noktasız' && raw[i + 1] === 'ı') { tokens.push('ı'); i++; continue; }
-    if (fillers.has(t)) continue;
-    tokens.push(t);
-  }
-  if (!tokens.length) return { kind: 'empty', text: '', spelling: '', unknown: [] };
-  if (tokens.length === 1 && ['temizle', 'sil', 'temizleyin'].includes(tokens[0])) {
-    return { kind: 'clear', text: '', spelling: '', unknown: [] };
-  }
+    .replace(/['\u2019`\u00b4]/g, '')
+    .replace(/[^a-zçğıöşüâîû0-9]+/g, ' ')
+    .trim();
+  return normalized ? normalized.split(/\s+/) : [];
+}
 
-  // A contestant may correct themselves: "kalem, hayır, kitap ..."
-  const correction = Math.max(tokens.lastIndexOf('hayır'), tokens.lastIndexOf('düzeltme'));
-  const input = correction >= 0 ? tokens.slice(correction + 1) : tokens;
+/** Candidate strings: single tokens and neighbouring tokens joined ("ka lem"). */
+function candidates(tokens: string[]): string[] {
+  const out: string[] = [];
+  const add = (value: string) => {
+    const v = lettersOnly(value);
+    if (v && !out.includes(v)) out.push(v);
+  };
+  for (const t of tokens) add(t);
+  for (let i = 0; i < tokens.length; i++) {
+    for (let j = i + 1; j < Math.min(tokens.length, i + 4); j++) add(tokens.slice(i, j + 1).join(''));
+  }
+  return out;
+}
 
-  const wordIndexes = input.map((t, i) => isWord(t) ? i : -1).filter(i => i >= 0);
-  if (wordIndexes.length) {
-    const index = wordIndexes[0];
-    const word = turkishUpper(input[index]);
-    let spelling = '';
-    const unknown: string[] = [];
-    let latestWord = word;
-    for (let i = 0; i < input.length; i++) {
-      if (i === index) continue;
-      const t = input[i];
-      if (letters[t]) spelling += letters[t];
-      else if (isWord(t)) {
-        // A repeated whole word is harmless; a different later word replaces it.
-        if (turkishUpper(t) !== latestWord) {
-          latestWord = turkishUpper(t);
-          spelling = '';
+/** Try to snap a heard candidate to a dictionary word starting with the given first letter. */
+function snap(candidate: string, first: string): string | null {
+  const chars = Array.from(candidate);
+  if (chars.length < 3 || chars.length > 9) return null;
+  const pool = byFirst.get(first) ?? [];
+  if (!pool.length) return null;
+
+  // Extra suffix ("kalemler", "kalemi", "galemi"): a known Turkish suffix after a real or near-real word.
+  if (chars.length > 5) {
+    const matching = suffixes.filter(sfx => candidate.endsWith(sfx));
+    for (const suffix of matching) {
+      // A shorter suffix that is only the tail of a longer matching suffix ("a" in "masada") is not real.
+      if (matching.some(other => other !== suffix && other.length > suffix.length && other.endsWith(suffix))) continue;
+      let stem = candidate.slice(0, candidate.length - suffix.length);
+      // Buffer letters: "kalemi" = "kalem" + "i", "arabası" = "araba" + "s" + "ı".
+      const stems = [stem];
+      if (/[YSŞN]$/.test(stem)) stems.push(stem.slice(0, -1));
+      for (let st of stems) {
+        if (Array.from(st).length !== 5) continue;
+        // Consonant softening is undone: "kitabı" -> "kitab" -> "kitap".
+        if (!dictionarySet.has(st) && /^[AEIİOUÜ]/.test(suffix)) {
+          const hard = st.replace(/B$/, 'P').replace(/C$/, 'Ç').replace(/D$/, 'T').replace(/Ğ$/, 'K');
+          if (dictionarySet.has(hard)) st = hard;
         }
-      } else unknown.push(t);
+        if (st.startsWith(first) && dictionarySet.has(st)) return st;
+        const foldedStem = fold(st);
+        const foldedMatches = pool.filter(w => fold(w) === foldedStem);
+        if (foldedMatches.length === 1) return foldedMatches[0];
+        // Only a misheard first letter is corrected here ("galemi" -> KALEM).
+        const nearStem = pool.filter(w => {
+          const f = fold(w);
+          return f.slice(1) === foldedStem.slice(1) && f[0] !== foldedStem[0];
+        });
+        if (nearStem.length === 1) return nearStem[0];
+      }
     }
-    const spelled = Array.from(spelling).slice(0, 5).join('');
-    // Completed spelling is the most precise statement of the contestant's guess.
-    const text = Array.from(spelled).length === 5 ? spelled : latestWord;
-    return {
-      kind: spelling ? 'combined' : 'word',
-      text,
-      spelling: spelled,
-      unknown,
-    };
   }
 
-  let spelling = '';
-  const unknown: string[] = [];
-  for (const t of input) {
-    if (letters[t]) spelling += letters[t];
-    else unknown.push(t);
+  // Missing diacritics or ı/i confusion.
+  const folded = fold(candidate);
+  const foldedMatches = pool.filter(w => fold(w) === folded);
+  if (foldedMatches.length === 1) return foldedMatches[0];
+  if (foldedMatches.length > 1) return null;
+
+  // One-letter mishearing, only for five-letter candidates (a different length is usually another word).
+  if (chars.length !== 5) return null;
+  const near = pool.filter(w => distance(folded, fold(w), 1) <= 1);
+  if (near.length === 1) return near[0];
+  if (near.length > 1) {
+    // Prefer the candidate that keeps the heard first letter; otherwise it is ambiguous.
+    const sameStart = near.filter(w => fold(w)[0] === folded[0]);
+    if (sameStart.length === 1) return sameStart[0];
+    return null;
   }
-  if (!spelling) return { kind: 'unknown', text: '', spelling: '', unknown };
-  const text = Array.from(spelling).slice(0, 5).join('');
-  return { kind: 'spelling', text, spelling: text, unknown };
-}
-
-/** Convert a spoken Turkish word, spelling, or both into at most five letters. */
-export function parseLingoVoiceInput(transcript: string): string {
-  return analyzeLingoVoice(transcript).text;
-}
-
-export interface LingoVoiceParts {
-  kind: 'empty' | 'clear' | 'speech' | 'unknown';
-  /** The five-letter word that was said, if any. */
-  word: string | null;
-  /** Letter names heard before the word (spelling that came too early). */
-  before: string;
-  /** Letter names heard after the word. */
-  after: string;
-  /** All letter names, when no whole word was heard. */
-  spelling: string;
-  unknown: string[];
+  return null;
 }
 
 /**
- * Split an utterance into the spoken five-letter word and the letters spelled around it.
- * Used by the "say the word, then spell it" flow.
+ * Turn a spoken utterance into a five-letter Kelime Avı guess.
+ * Spelling is not used: the player simply says the word.
  */
-export function splitLingoVoice(transcript: string): LingoVoiceParts {
-  const none = { word: null, before: '', after: '', spelling: '', unknown: [] as string[] };
-  const normalized = transcript.normalize('NFC').toLocaleLowerCase('tr-TR')
-    .replace(/[^a-zçğıöşü0-9]+/g, ' ').trim();
-  const raw = normalized ? normalized.split(/\s+/) : [];
-  const tokens: string[] = [];
-  for (let i = 0; i < raw.length; i++) {
-    const t = raw[i];
-    if (t === 'yumuşak' && (raw[i + 1] === 'ge' || raw[i + 1] === 'g' || raw[i + 1] === 'ğe')) {
-      tokens.push('ğe');
-      i++;
-      continue;
-    }
-    if (t === 'yumuşakge') { tokens.push('ğe'); continue; }
-    if (t === 'noktalı' && raw[i + 1] === 'i') { tokens.push('i'); i++; continue; }
-    if (t === 'noktasız' && raw[i + 1] === 'ı') { tokens.push('ı'); i++; continue; }
-    if (fillers.has(t)) continue;
-    tokens.push(t);
-  }
-  if (!tokens.length) return { kind: 'empty', ...none };
+export function resolveSpokenLingoWord(transcript: string, first: string): SpokenLingoWord {
+  const tokens = tokenize(transcript);
+  const heard = tokens.join(' ');
+  if (!tokens.length) return { kind: 'empty', word: '', snapped: false, heard: '' };
   if (tokens.length === 1 && ['temizle', 'sil', 'temizleyin'].includes(tokens[0])) {
-    return { kind: 'clear', ...none };
+    return { kind: 'clear', word: '', snapped: false, heard };
   }
   const correction = Math.max(tokens.lastIndexOf('hayır'), tokens.lastIndexOf('düzeltme'));
-  const input = correction >= 0 ? tokens.slice(correction + 1) : tokens;
+  let input = correction >= 0 ? tokens.slice(correction + 1) : tokens;
+  const content = input.filter(t => !fillers.has(t));
+  if (content.length) input = content;
+  if (!input.length) return { kind: 'empty', word: '', snapped: false, heard };
 
-  const wordIndexes = input.map((t, i) => isWord(t) ? i : -1).filter(i => i >= 0);
-  const unknown: string[] = [];
-  if (wordIndexes.length) {
-    // The latest different word wins ("kalem... kitap"), earlier spelling belongs to it.
-    let index = wordIndexes[0];
-    for (const i of wordIndexes) {
-      if (turkishUpper(input[i]) !== turkishUpper(input[index])) index = i;
+  const list = candidates(input);
+
+  // 1. A five-letter candidate that starts with the given letter.
+  const exact = list.filter(c => Array.from(c).length === 5 && c.startsWith(first));
+  const known = exact.find(c => dictionarySet.has(c));
+  if (known) return { kind: 'word', word: known, snapped: false, heard };
+  if (exact.length) {
+    // Not in the dictionary: accept it as said, unless a diacritic fix gives a real word.
+    for (const c of exact) {
+      const fixed = snap(c, first);
+      if (fixed && fold(fixed) === fold(c)) return { kind: 'word', word: fixed, snapped: fixed !== c, heard };
     }
-    const word = turkishUpper(input[index]);
-    let before = '';
-    let after = '';
-    input.forEach((t, i) => {
-      if (i === index) return;
-      if (isWord(t)) return; // repeated word
-      if (letters[t]) {
-        if (i < index) before += letters[t];
-        else after += letters[t];
-      } else unknown.push(t);
-    });
-    return { kind: 'speech', word, before, after, spelling: before + after, unknown };
+    return { kind: 'word', word: exact[exact.length - 1], snapped: false, heard };
   }
 
-  let spelling = '';
-  for (const t of input) {
-    if (letters[t]) spelling += letters[t];
-    else unknown.push(t);
+  // 2. Near misses: suffixes, missing diacritics, one-letter mishearings, split words.
+  const ordered = [...list].sort((a, b) => Math.abs(Array.from(a).length - 5) - Math.abs(Array.from(b).length - 5));
+  for (const c of ordered) {
+    const fixed = snap(c, first);
+    if (fixed) return { kind: 'word', word: fixed, snapped: fixed !== c, heard };
   }
-  if (!spelling) return { kind: 'unknown', ...none, unknown };
-  return { kind: 'speech', ...none, spelling, unknown };
+
+  // 3. A clear five-letter word with the wrong first letter: report it (the game rejects it with a hint).
+  const five = list.find(c => Array.from(c).length === 5 && dictionarySet.has(c));
+  if (five) return { kind: 'word', word: five, snapped: false, heard };
+
+  return { kind: 'unknown', word: '', snapped: false, heard };
 }

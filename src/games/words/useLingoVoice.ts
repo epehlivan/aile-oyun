@@ -50,6 +50,8 @@ export function useLingoVoice(options: {
   activeRef.current = options.active;
   const quickEnds = useRef(0);
   const networkErrors = useRef(0);
+  const lastEvent = useRef(0);
+  const startedAt = useRef(0);
   const discarded = useRef(new Set<number>());
   const processed = useRef(new Set<number>());
 
@@ -102,14 +104,17 @@ export function useLingoVoice(options: {
     r.lang = 'tr-TR';
     r.interimResults = true;
     r.continuous = continuousRef.current;
-    r.maxAlternatives = 3;
+    r.maxAlternatives = 5;
     const started = Date.now();
+    startedAt.current = started;
+    lastEvent.current = started;
 
     r.onstart = () => {
-      if (recRef.current === r) setListening(true);
+      if (recRef.current === r) { lastEvent.current = Date.now(); setListening(true); }
     };
     r.onresult = event => {
       if (recRef.current !== r) return;
+      lastEvent.current = Date.now();
       for (let i = 0; i < event.results.length; i++) {
         if (discarded.current.has(i) || processed.current.has(i)) continue;
         const result = event.results[i];
@@ -151,12 +156,16 @@ export function useLingoVoice(options: {
         fail('Mikrofon şu anda dinleyemiyor. Tekrar açabilir veya klavyeyle yazabilirsin.');
         return;
       }
-      schedule(quickEnds.current > 2 ? 900 : 250);
+      schedule(quickEnds.current > 2 ? 700 : 120);
     };
     try {
       r.start();
     } catch {
-      fail('Sesli tahmin başlatılamadı. Mikrofonu tekrar açabilir veya klavyeyle yazabilirsin.');
+      // Usually "already started" right after a restart; try again shortly instead of giving up.
+      recRef.current = null;
+      quickEnds.current++;
+      if (quickEnds.current >= 8) fail('Sesli tahmin başlatılamadı. Mikrofonu tekrar açabilir veya klavyeyle yazabilirsin.');
+      else schedule(400);
     }
   }
 
@@ -204,9 +213,30 @@ export function useLingoVoice(options: {
     if (enabledRef.current && activeRef.current) {
       release();
       setListening(false);
-      schedule(250);
+      schedule(80);
     }
   };
+
+  // Watchdog: on mobile the recognizer can silently stop without an "end" event.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!enabledRef.current || !activeRef.current) return;
+      if (!recRef.current) {
+        setListening(false);
+        begin();
+        return;
+      }
+      // A session that never started, or a non-continuous session that went quiet, is restarted.
+      const idle = Date.now() - Math.max(lastEvent.current, startedAt.current);
+      if (idle > (continuousRef.current ? 15000 : 10000)) {
+        release();
+        setListening(false);
+        begin();
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const afterSubmit = () => {
     if (!enabledRef.current) return;

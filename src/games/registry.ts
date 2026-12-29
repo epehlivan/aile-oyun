@@ -114,12 +114,12 @@ export const games: GameDefinition[] = [
       "summary": "Sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
       "steps": [
         "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
-        "Sıra sana gelince telefonunda 🎙️ Söyle ve Hecele düğmesine bas. Önce beş harfli kelimeyi söyle, sonra harf harf hecele: örn. \"KALEM, K - A - L - E - M\". İkisi de gerekli; yalnızca kelimeyi söylemek ya da yalnızca hecelemek tahmin sayılmaz. Mikrofon yoksa klavyeyle yazabilirsin.",
+        "Sıra sana gelince telefonunda 🎙️ Sesli Söyle düğmesine bas ve beş harfli kelimeyi söyle: örn. \"kalem\". Kelime duyulunca tahtaya yazılır ve hemen gönderilir. Ses biraz farklı anlaşılırsa oyun duyduğunu en yakın kelimeye çevirebilir. Mikrofon yoksa klavyeyle yazabilirsin.",
         "Söylediğin harfler herkesin gördüğü büyük tahtaya yazılır ve oyun tahminini değerlendirir. Yeşil: doğru yerde, sarı: kelimede var ama başka yerde, gri: kelimede yok. Renkli harf tablosu tüm harflerin durumunu gösterir.",
         "Herkes oynayınca Etap Özeti gösterilir. Eleme Modu'nda toplam puanı en düşük olan elenir ve izleyici olarak emoji gönderebilir; son kalan kazanır.",
         "Klasik Puan Modu'nda ve tek kişilik oyunda seçilen sayıda etap oynanır, ardından Final Podyumu gösterilir."
       ],
-      "tip": "Az denemeyle ve hızlı bulursan daha çok puan alırsın. Sürekli dinle açıkken mikrofon tahminlerin arasında açık kalır; yanlış duyulan harfleri Temizle ile silebilirsin."
+      "tip": "Az denemeyle ve hızlı bulursan daha çok puan alırsın. Sürekli dinle açıkken mikrofon tahminlerin arasında açık kalır; duyulan bir kelime kullanılamazsa ne duyulduğu yazılır, tekrar söyleyebilirsin."
     },
     title: 'Kelime Avı',
     description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',
