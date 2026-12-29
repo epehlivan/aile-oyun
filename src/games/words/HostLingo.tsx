@@ -92,7 +92,7 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
           </> : <span>
             {player && !player.online ? 'Oyuncunun yeniden bağlanması bekleniyor…' :
               turn?.draft && turn.draft.length > 1 ? '✍️ ' + (player?.name ?? '') + ' tahminini yazıyor…' :
-              '🎙️ ' + (player?.name ?? 'Oyuncu') + ', kelimeyi söyle veya harf harf hecele!'}
+              '🎙️ ' + (player?.name ?? 'Oyuncu') + ', kelimeyi söyle, sonra harf harf hecele!'}
             <b>{Math.max(0, 5 - (progress?.guesses.length ?? 0))} hak</b>
           </span>}
         </div>

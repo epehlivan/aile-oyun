@@ -9,6 +9,7 @@ import {
   partySettings, validSegment,
 } from './common';
 import type { PartyPublic, PartySecret, PartyStage } from './types';
+import { matchSpokenGuess } from '../words/speechMatch';
 import { buildTeamSchedule, lobbyTeams, teamTurnPoints } from './teams';
 import { partySettings as settingsOf } from './common';
 
@@ -605,6 +606,21 @@ export function partyMessage(s: S, event: string, payload: any): S {
 
     case 'player_guess':
       return handleGuess(s, id, payload.text);
+
+    case 'party_voice': {
+      // Spoken guesses are checked here without revealing the answer.
+      // Speech that does not match is ignored: it is not recorded as a wrong guess.
+      if (p.kind !== 'draw' && p.kind !== 'emoji') return s;
+      if (p.stage !== 'drawing' && p.stage !== 'puzzle') return s;
+      const transcripts: unknown[] = Array.isArray(payload.transcripts) ? payload.transcripts.slice(0, 3) : [];
+      for (const transcript of transcripts) {
+        if (typeof transcript !== 'string') continue;
+        if (matchSpokenGuess(transcript, sec.word, sec.aliases)) {
+          return handleGuess(s, id, sec.word);
+        }
+      }
+      return s;
+    }
 
     case 'spy_ready':
       if (p.stage !== 'roles' || !s.participants.includes(id) || p.ready.includes(id)) return s;

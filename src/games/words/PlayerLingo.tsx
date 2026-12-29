@@ -8,7 +8,7 @@ import type { GameState } from '../types';
 import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
 import { WordBar, WordTimer } from './HostWords';
 import { LingoAlphabet, LingoBoard, LingoReactions, lingoLetters, turnMessage, useLingoBoardAnimation } from './LingoBoard';
-import { analyzeLingoVoice, type ParsedLingoVoice } from './lingoVoiceParser';
+import { splitLingoVoice, type LingoVoiceParts } from './lingoVoiceParser';
 import { useLingoVoice } from './useLingoVoice';
 import { EliminationBanner } from './Elimination';
 
@@ -24,40 +24,57 @@ function clean(text: string): string {
 
 interface Draft {
   text: string;
-  // A whole word followed by a separate spelling segment.
+}
+const emptyDraft = (): Draft => ({ text: '' });
+
+/**
+ * Voice guess progress. A voice guess needs both parts, in order:
+ * first the whole word is said, then it is spelled letter by letter.
+ */
+interface VoiceGuess {
   word: string | null;
   spelled: string;
+  /** Spelling was heard before any word was said. */
+  earlySpelling: boolean;
 }
-const emptyDraft = (): Draft => ({ text: '', word: null, spelled: '' });
+const emptyVoice = (): VoiceGuess => ({ word: null, spelled: '', earlySpelling: false });
 
-function mergeSpeech(base: Draft, parsed: ParsedLingoVoice, first: string): Draft {
-  if (parsed.kind === 'clear') return emptyDraft();
-  if (parsed.kind === 'empty' || parsed.kind === 'unknown') return base;
-  if (parsed.kind === 'word' || parsed.kind === 'combined') {
-    return { text: parsed.text, word: parsed.text, spelled: parsed.spelling };
-  }
+type SpellState = 'none' | 'partial' | 'match' | 'mismatch';
 
-  // The contestant said the word, paused, and is now spelling it.
-  if (base.word) {
-    const spelled = Array.from(base.spelled + parsed.spelling).slice(0, 5).join('');
-    if (Array.from(spelled).length === 5) return { text: spelled, word: spelled, spelled };
-    return { ...base, spelled };
-  }
+function spellState(word: string, spelled: string): SpellState {
+  if (!spelled) return 'none';
+  const rest = Array.from(word).slice(1).join('');
+  if (spelled === word) return 'match';
+  // The first letter is already on the board, so spelling only the remaining letters is fine.
+  if (Array.from(word).length === 5 && spelled === rest) return 'match';
+  if (word.startsWith(spelled) || rest.startsWith(spelled)) return 'partial';
+  return 'mismatch';
+}
 
-  let text = base.text;
-  let incoming = parsed.spelling;
-  if (!text) {
-    if (incoming.startsWith(first)) {
-      text = incoming;
-      incoming = '';
-    } else {
-      // The first letter is already given, so the player may spell only the remaining letters.
-      text = first + incoming;
-      incoming = '';
+function dashed(text: string): string {
+  return Array.from(text).join(' - ');
+}
+
+/** Merge one recognized utterance into the voice guess progress. */
+function applyVoice(base: VoiceGuess, parts: LingoVoiceParts): VoiceGuess {
+  if (parts.word) {
+    const word = parts.word;
+    if (parts.after) return { word, spelled: parts.after, earlySpelling: false };
+    if (base.word === word) {
+      // The same word said again (e.g. repeated by recognition): keep spelling in progress.
+      const st = spellState(word, base.spelled);
+      return { word, spelled: st === 'mismatch' ? '' : base.spelled, earlySpelling: false };
     }
+    // A new word: letters spelled before it do not count, spelling must follow the word.
+    return { word, spelled: '', earlySpelling: false };
   }
-  text = Array.from(text + incoming).slice(0, 5).join('');
-  return { text, word: null, spelled: '' };
+  const letters = parts.spelling;
+  if (!letters) return base;
+  if (!base.word) return { word: null, spelled: '', earlySpelling: true };
+  const st = spellState(base.word, base.spelled);
+  // After a finished (or wrong) spelling, a new spelling replaces the old one.
+  const spelled = st === 'mismatch' || st === 'match' ? letters : base.spelled + letters;
+  return { word: base.word, spelled, earlySpelling: false };
 }
 
 let draftCounter = 0;
@@ -146,10 +163,11 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
   const first = w.first;
   const [draft, setDraft] = useState<Draft>(() => {
     const saved = w.turn?.draft ?? '';
-    return saved ? { text: saved, word: null, spelled: '' } : emptyDraft();
+    return saved ? { text: saved } : emptyDraft();
   });
   const draftRef = useRef(draft);
-  const committed = useRef(draft);
+  const [voiceGuess, setVoiceGuess] = useState<VoiceGuess>(emptyVoice);
+  const voiceRef = useRef<VoiceGuess>(emptyVoice());
   const [error, setError] = useState('');
   const [heard, setHeard] = useState('');
   const [confirming, setConfirming] = useState('');
@@ -160,7 +178,6 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
   const latest = useRef({ s, count });
   latest.current = { s, count };
   const animation = useLingoBoardAnimation(s, 'player');
-  const trailing = useRef<{ word: string; until: number; collected: string } | null>(null);
 
   const waiting = pending !== null && !w.processed.includes(pending);
   if (!waiting && pendingRef.current && w.processed.includes(pendingRef.current)) pendingRef.current = null;
@@ -182,15 +199,14 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     });
   };
 
-  const setValue = (next: Draft, commit = true) => {
+  const setValue = (next: Draft) => {
     const changed = draftRef.current.text !== next.text;
     draftRef.current = next;
-    if (commit) committed.current = next;
     setDraft(next);
     if (changed) broadcast(next.text);
   };
 
-  const submitWord = (word: string, fromVoice = false): boolean => {
+  const submitWord = (word: string, _fromVoice = false): boolean => {
     const st = latest.current.s;
     const sw = st.words!;
     const pr = sw.lingo[id];
@@ -201,7 +217,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
       return false;
     }
     if (!word.startsWith(sw.first)) {
-      setError('“' + word + '” ' + sw.first + ' harfiyle başlamıyor. ' + sw.first + ' ile başlayan bir kelime söyle veya hecele.');
+      setError('“' + word + '” ' + sw.first + ' harfiyle başlamıyor. ' + sw.first + ' ile başlayan bir kelime söyle.');
       return false;
     }
     if (pr.guesses.some(g => g.word === word)) {
@@ -217,10 +233,6 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     setPending(requestId);
     setError('');
     cancelAuto();
-    const d = draftRef.current;
-    trailing.current = fromVoice && !(d.word && Array.from(d.spelled).length === 5) && d.word
-      ? { word, until: Date.now() + 10000, collected: d.spelled }
-      : null;
     window.clearTimeout(pendingTimer.current);
     pendingTimer.current = window.setTimeout(() => {
       if (pendingRef.current === requestId) {
@@ -233,104 +245,115 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     return true;
   };
 
-  const scheduleAuto = (delay: number) => {
-    window.clearTimeout(autoTimer.current);
-    const word = draftRef.current.text;
-    if (Array.from(word).length !== 5) {
-      setConfirming('');
+  const setVoice = (next: VoiceGuess) => {
+    voiceRef.current = next;
+    setVoiceGuess(next);
+  };
+
+  const showSpellingOnBoard = (v: VoiceGuess) => {
+    if (!v.word) return;
+    const st = spellState(v.word, v.spelled);
+    if (st === 'match') {
+      setValue({ text: v.word });
       return;
     }
-    if (!word.startsWith(first)) {
-      setConfirming('');
-      setError('“' + word + '” ' + first + ' harfiyle başlamıyor. ' + first + ' ile başlayan bir kelime söyle veya hecele.');
+    if (st === 'partial') {
+      const text = v.spelled.startsWith(first) ? v.spelled : first + v.spelled;
+      setValue({ text: Array.from(text).slice(0, 5).join('') });
       return;
     }
-    if ((latest.current.s.words?.lingo[id]?.guesses ?? []).some(g => g.word === word)) {
-      setConfirming('');
-      setError('“' + word + '” kelimesini zaten denedin. Başka bir kelime dene!');
-      return;
-    }
-    setConfirming(word);
-    autoTimer.current = window.setTimeout(() => {
-      autoTimer.current = undefined;
-      if (draftRef.current.text === word) handlers.current.submitWord(word, true);
-    }, delay);
+    setValue({ text: '' });
   };
 
   const onSpeech = (text: string, alternatives: string[], final: boolean) => {
     const st = latest.current.s;
     if (pendingRef.current && !st.words?.processed.includes(pendingRef.current)) return;
 
-    let parsed = analyzeLingoVoice(text);
-    const good = (p: ParsedLingoVoice) =>
-      p.kind !== 'empty' && p.kind !== 'unknown' &&
-      ((p.kind !== 'word' && p.kind !== 'combined') || p.text.startsWith(first));
-    if (!good(parsed) && parsed.kind !== 'clear') {
+    let parts = splitLingoVoice(text);
+    if (parts.kind === 'unknown' || parts.kind === 'empty') {
       for (const alt of alternatives) {
-        const candidate = analyzeLingoVoice(alt);
-        if (good(candidate)) { parsed = candidate; text = alt; break; }
+        const candidate = splitLingoVoice(alt);
+        if (candidate.kind === 'speech' || candidate.kind === 'clear') { parts = candidate; text = alt; break; }
+      }
+    } else if (parts.word && !parts.after) {
+      // Prefer an alternative that also contains the spelling of the same word.
+      for (const alt of alternatives) {
+        const candidate = splitLingoVoice(alt);
+        if (candidate.word === parts.word && candidate.after) { parts = candidate; text = alt; break; }
       }
     }
 
-    // Ignore spelling that continues after the same spoken word was already submitted.
-    const tail = trailing.current;
-    if (tail) {
-      if (Date.now() > tail.until) {
-        trailing.current = null;
-      } else if (parsed.kind === 'spelling') {
-        const candidate = tail.collected + parsed.spelling;
-        if (tail.word.startsWith(candidate)) {
-          if (final) {
-            tail.collected = candidate;
-            if (candidate === tail.word) trailing.current = null;
-          }
-          return;
-        }
-        // The spelling diverged: treat it as the beginning of a new guess.
-        const previous = tail.collected;
-        trailing.current = null;
-        if (previous) parsed = { ...parsed, spelling: previous + parsed.spelling, text: Array.from(previous + parsed.spelling).slice(0, 5).join('') };
-      } else if ((parsed.kind === 'word' || parsed.kind === 'combined') && parsed.text === tail.word &&
-                 !committed.current.text) {
-        if (final) trailing.current = null;
-        return;
-      } else {
-        trailing.current = null;
-      }
-    }
-
+    if (parts.kind === 'empty') return;
     setHeard(text);
-    if (parsed.kind === 'empty') return;
-    if (parsed.kind === 'unknown') {
-      if (final) setError('“' + text + '” anlaşılamadı. Beş harfli kelimeyi söyle veya harf harf hecele.');
+    if (parts.kind === 'clear') {
+      cancelAuto();
+      setVoice(emptyVoice());
+      setError('');
+      setValue({ text: '' });
+      return;
+    }
+    if (parts.kind === 'unknown') {
+      if (final) {
+        setError(voiceRef.current.word
+          ? '“' + text + '” anlaşılamadı. Şimdi harf harf hecele: ' + dashed(voiceRef.current.word)
+          : '“' + text + '” anlaşılamadı. Önce beş harfli kelimeyi söyle.');
+      }
+      return;
+    }
+
+    const next = applyVoice(voiceRef.current, parts);
+    if (!final) {
+      // Show interim speech, but only commit it if the browser never finalizes it.
+      setVoiceGuess(next);
+      window.clearTimeout(autoTimer.current);
+      setConfirming('');
+      autoTimer.current = window.setTimeout(() => {
+        autoTimer.current = undefined;
+        handlers.current.commitVoice(next);
+      }, 3000);
+      return;
+    }
+    handlers.current.commitVoice(next);
+  };
+
+  const commitVoice = (next: VoiceGuess) => {
+    window.clearTimeout(autoTimer.current);
+    autoTimer.current = undefined;
+    setConfirming('');
+    setVoice(next);
+
+    if (!next.word) {
+      setValue({ text: '' });
+      setError(next.earlySpelling ? 'Önce kelimeyi söyle, sonra harf harf hecele.' : '');
+      return;
+    }
+    const word = next.word;
+    if (!word.startsWith(first)) {
+      setError('“' + word + '” ' + first + ' harfiyle başlamıyor. ' + first + ' ile başlayan bir kelime söyle.');
+      setValue({ text: '' });
+      return;
+    }
+    const status = spellState(word, next.spelled);
+    showSpellingOnBoard(next);
+    if (status === 'mismatch') {
+      setError('Söylediğin kelime “' + word + '”, hecelediğin “' + dashed(next.spelled) + '”. Uyuşmuyor: kelimeyi tekrar söyle ve hecele.');
       return;
     }
     setError('');
-    const next = mergeSpeech(committed.current, parsed, first);
-    setValue(next, final);
-
-    if (parsed.kind === 'clear') {
-      cancelAuto();
+    if (status !== 'match') return;
+    if ((latest.current.s.words?.lingo[id]?.guesses ?? []).some(g => g.word === word)) {
+      setError('“' + word + '” kelimesini zaten denedin. Başka bir kelime söyle ve hecele!');
       return;
     }
-    const complete = Array.from(next.text).length === 5;
-    if (!complete) {
-      cancelAuto();
-      return;
-    }
-    if (!final) {
-      // Keep showing interim speech; submit only if the browser never finalizes it.
-      scheduleAuto(3500);
-      return;
-    }
-    const spelledFully = parsed.kind === 'spelling' ||
-      (next.word !== null && Array.from(next.spelled).length === 5);
-    // Give the contestant a moment to spell the word after saying it, as in the word game.
-    scheduleAuto(spelledFully ? 650 : 2200);
+    setConfirming(word);
+    autoTimer.current = window.setTimeout(() => {
+      autoTimer.current = undefined;
+      handlers.current.submitWord(word, true);
+    }, 700);
   };
 
   const voice = useLingoVoice({ active: w.stage === 'playing', onSpeech });
-  const handlers = useRef({ submitWord, addLetter: (_: string) => {}, removeLetter: () => {} });
+  const handlers = useRef({ submitWord, commitVoice, addLetter: (_: string) => {}, removeLetter: () => {} });
 
   const previousCount = useRef(count);
   useEffect(() => {
@@ -338,8 +361,9 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
       previousCount.current = count;
       const empty = emptyDraft();
       draftRef.current = empty;
-      committed.current = empty;
       setDraft(empty);
+      voiceRef.current = emptyVoice();
+      setVoiceGuess(emptyVoice());
       setError('');
       setHeard('');
       cancelAuto();
@@ -358,9 +382,9 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
   const manual = (text: string) => {
     if (pendingRef.current && !latest.current.s.words?.processed.includes(pendingRef.current)) return;
     cancelAuto();
-    trailing.current = null;
+    setVoice(emptyVoice());
     setError('');
-    setValue({ text, word: null, spelled: '' });
+    setValue({ text });
   };
 
   const addLetter = (letter: string) => {
@@ -380,7 +404,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     voice.discardCurrent();
   };
 
-  handlers.current = { submitWord, addLetter, removeLetter };
+  handlers.current = { submitWord, commitVoice, addLetter, removeLetter };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -431,13 +455,13 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
         <button type="button" className={'lt-mic ' + (voice.enabled ? 'on' : '')}
           onClick={voice.toggle} disabled={!voice.supported} aria-pressed={voice.enabled}>
           {voice.supported ? <Mic size={25} /> : <MicOff size={25} />}
-          <span>{voice.enabled ? (voice.listening ? 'Dinliyorum… Durdur' : 'Mikrofon açılıyor…') : '🎙️ Sesli Söyle / Hecele'}</span>
+          <span>{voice.enabled ? (voice.listening ? 'Dinliyorum… Durdur' : 'Mikrofon açılıyor…') : '🎙️ Söyle ve Hecele'}</span>
         </button>
         <button type="button" className="lt-clear" onClick={clear} disabled={waiting}>
           <Eraser size={18} /><span>Temizle</span>
         </button>
       </div>
-      <p className="lt-voice-hint">Kelimeyi söyle ve hecele — örn: "KALEM, K - A - L - E - M"</p>
+      <p className="lt-voice-hint">Önce kelimeyi söyle, sonra harf harf hecele — örn: "KALEM, K - A - L - E - M"</p>
       {voice.supported && <label className="lt-continuous">
         <input type="checkbox" checked={voice.continuous} onChange={e => voice.setContinuous(e.target.checked)} />
         <span>Sürekli dinle</span>
@@ -446,10 +470,23 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
       <div className={'lt-voice-status ' + (error || voice.problem ? 'error' : confirming ? 'confirm' : '')} aria-live="polite">
         {error || voice.problem || (waiting ? 'Tahminin gönderiliyor…'
           : confirming ? '✓ ' + confirming + ' — gönderiliyor…'
+          : voiceGuess.word && spellState(voiceGuess.word, voiceGuess.spelled) === 'partial'
+            ? 'Heceleme: ' + dashed(voiceGuess.spelled) + ' · Devam et: ' + dashed(voiceGuess.word)
+          : voiceGuess.word ? 'Şimdi harf harf hecele: ' + dashed(voiceGuess.word)
+          : voiceGuess.earlySpelling ? 'Önce kelimeyi söyle, sonra harf harf hecele.'
           : heard ? 'Duyulan: “' + heard + '”'
           : last?.word ? 'Son tahmin: ' + last.word + ' · İpuçlarına bakıp tekrar dene.'
-          : 'İlk harf ' + first + '. Kelimeyi söyle, hecele veya yaz.')}
+          : 'İlk harf ' + first + '. Önce kelimeyi söyle, sonra harf harf hecele ya da klavyeyle yaz.')}
       </div>
+      {(voiceGuess.word || voiceGuess.earlySpelling) && !waiting && <div className="lt-voice-steps" aria-live="polite">
+        <span className={'lt-voice-step ' + (voiceGuess.word ? 'done' : 'todo')}>
+          <b>1</b> Kelime: {voiceGuess.word ?? '…'}
+        </span>
+        <span className={'lt-voice-step ' + (voiceGuess.word && spellState(voiceGuess.word, voiceGuess.spelled) === 'match' ? 'done'
+          : voiceGuess.word && spellState(voiceGuess.word, voiceGuess.spelled) === 'mismatch' ? 'bad' : 'todo')}>
+          <b>2</b> Heceleme: {voiceGuess.spelled ? dashed(voiceGuess.spelled) : '…'}
+        </span>
+      </div>}
     </div>
 
     <LingoBoard s={s} draft={visible} animation={animation} />

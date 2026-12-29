@@ -190,3 +190,11 @@
   }
   .lt-board-tv .lt-tile { font-size: calc(var(--tile) * .72); }
 }
+
+/* Phone heading stays on one line: "KELİME AVI · 1. ETAP / 5" */
+.lt-phone-head .wg-kicker { white-space: nowrap; letter-spacing: .7px; font-size: 11px; }
+.lt-voice-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lt-voice-step { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #ffffff12; border: 1px solid #ffffff22; letter-spacing: .4px; }
+.lt-voice-step b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; background: #ffffff25; }
+.lt-voice-step.done { background: #065f4680; border-color: #6ee7b780; color: #d1fae5; }
+.lt-voice-step.bad { background: #7f1d1d80; border-color: #fca5a580; color: #fee2e2; }

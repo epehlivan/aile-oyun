@@ -101,3 +101,77 @@ export function analyzeLingoVoice(transcript: string): ParsedLingoVoice {
 export function parseLingoVoiceInput(transcript: string): string {
   return analyzeLingoVoice(transcript).text;
 }
+
+export interface LingoVoiceParts {
+  kind: 'empty' | 'clear' | 'speech' | 'unknown';
+  /** The five-letter word that was said, if any. */
+  word: string | null;
+  /** Letter names heard before the word (spelling that came too early). */
+  before: string;
+  /** Letter names heard after the word. */
+  after: string;
+  /** All letter names, when no whole word was heard. */
+  spelling: string;
+  unknown: string[];
+}
+
+/**
+ * Split an utterance into the spoken five-letter word and the letters spelled around it.
+ * Used by the "say the word, then spell it" flow.
+ */
+export function splitLingoVoice(transcript: string): LingoVoiceParts {
+  const none = { word: null, before: '', after: '', spelling: '', unknown: [] as string[] };
+  const normalized = transcript.normalize('NFC').toLocaleLowerCase('tr-TR')
+    .replace(/[^a-zçğıöşü0-9]+/g, ' ').trim();
+  const raw = normalized ? normalized.split(/\s+/) : [];
+  const tokens: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const t = raw[i];
+    if (t === 'yumuşak' && (raw[i + 1] === 'ge' || raw[i + 1] === 'g' || raw[i + 1] === 'ğe')) {
+      tokens.push('ğe');
+      i++;
+      continue;
+    }
+    if (t === 'yumuşakge') { tokens.push('ğe'); continue; }
+    if (t === 'noktalı' && raw[i + 1] === 'i') { tokens.push('i'); i++; continue; }
+    if (t === 'noktasız' && raw[i + 1] === 'ı') { tokens.push('ı'); i++; continue; }
+    if (fillers.has(t)) continue;
+    tokens.push(t);
+  }
+  if (!tokens.length) return { kind: 'empty', ...none };
+  if (tokens.length === 1 && ['temizle', 'sil', 'temizleyin'].includes(tokens[0])) {
+    return { kind: 'clear', ...none };
+  }
+  const correction = Math.max(tokens.lastIndexOf('hayır'), tokens.lastIndexOf('düzeltme'));
+  const input = correction >= 0 ? tokens.slice(correction + 1) : tokens;
+
+  const wordIndexes = input.map((t, i) => isWord(t) ? i : -1).filter(i => i >= 0);
+  const unknown: string[] = [];
+  if (wordIndexes.length) {
+    // The latest different word wins ("kalem... kitap"), earlier spelling belongs to it.
+    let index = wordIndexes[0];
+    for (const i of wordIndexes) {
+      if (turkishUpper(input[i]) !== turkishUpper(input[index])) index = i;
+    }
+    const word = turkishUpper(input[index]);
+    let before = '';
+    let after = '';
+    input.forEach((t, i) => {
+      if (i === index) return;
+      if (isWord(t)) return; // repeated word
+      if (letters[t]) {
+        if (i < index) before += letters[t];
+        else after += letters[t];
+      } else unknown.push(t);
+    });
+    return { kind: 'speech', word, before, after, spelling: before + after, unknown };
+  }
+
+  let spelling = '';
+  for (const t of input) {
+    if (letters[t]) spelling += letters[t];
+    else unknown.push(t);
+  }
+  if (!spelling) return { kind: 'unknown', ...none, unknown };
+  return { kind: 'speech', ...none, spelling, unknown };
+}

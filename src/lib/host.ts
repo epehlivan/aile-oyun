@@ -224,7 +224,7 @@ export class HostController {
       return;
     }
 
-    if (isPartyGame(s.gameId) && ['draw_choose', 'draw_stroke', 'draw_undo', 'draw_clear', 'player_guess', 'spy_ready', 'spy_clue', 'spy_vote', 'spy_final'].includes(event)) {
+    if (isPartyGame(s.gameId) && ['draw_choose', 'draw_stroke', 'draw_undo', 'draw_clear', 'player_guess', 'party_voice', 'spy_ready', 'spy_clue', 'spy_vote', 'spy_final'].includes(event)) {
       if (event === 'player_guess' && typeof payload.playerId === 'string') {
         const now = Date.now();
         if (now - (this.guessTimes.get(payload.playerId) ?? 0) < 350) return;

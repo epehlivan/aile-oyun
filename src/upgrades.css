@@ -177,3 +177,5 @@
 
 
 .player-header { width: 100%; }
+.party-voice { margin: 10px 0 2px; }
+.party-voice .party-voice-heard { color: #e9d5ff; }

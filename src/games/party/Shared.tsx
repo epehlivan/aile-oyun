@@ -6,6 +6,7 @@ import type { PlayerController } from '../../lib/player';
 import { formatScore, load, save, uid } from '../../lib/utils';
 import { BOARD_COLOR, BRUSH_SIZES, DRAW_COLORS, applySegment } from './common';
 import type { Stroke, StrokeSegment } from './types';
+import { PartyVoiceControl, usePartyVoiceGuess } from './PartyVoice';
 
 export function findPlayer(s: GameState, id: string | null | undefined): Player | undefined {
   return s.players.find(p => p.playerId === id);
@@ -287,6 +288,9 @@ export function GuessForm({ c, s, placeholder = 'Tahminini yaz…' }: { c: Playe
   const lastSent = useRef(0);
   const id = c.session.player.playerId;
   const feedback = s.party?.feedback[id];
+  const stage = s.party?.stage;
+  const voiceActive = stage === 'drawing' || stage === 'puzzle';
+  const voice = usePartyVoiceGuess(c, s, { active: voiceActive, onHeard: spoken => setText(spoken) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -303,7 +307,7 @@ export function GuessForm({ c, s, placeholder = 'Tahminini yaz…' }: { c: Playe
 
   return <div className="guess-area">
     <div className={'guess-feedback ' + (feedback?.kind ?? '')} aria-live="polite" key={feedback?.id ?? 'none'}>
-      {feedback?.text ?? 'Aklına gelen ilk cevabı yaz!'}
+      {feedback?.text ?? 'Aklına gelen ilk cevabı yaz ya da sesli söyle!'}
     </div>
     <form className="guess-form" onSubmit={submit}>
       <input ref={input} className="input" value={text} onChange={e => setText(e.target.value)}
@@ -311,6 +315,7 @@ export function GuessForm({ c, s, placeholder = 'Tahminini yaz…' }: { c: Playe
         autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="send" />
       <button className="btn btn-primary" type="submit" disabled={!text.trim()} aria-label="Tahmini gönder"><Send size={20} /></button>
     </form>
+    <PartyVoiceControl voice={voice} active={voiceActive} />
   </div>;
 }
 

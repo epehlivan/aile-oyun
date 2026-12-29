@@ -52,7 +52,7 @@ export const games: GameDefinition[] = [
       "steps": [
         "Sıra sana gelince telefonundan bir kelime seç.",
         "Kelimeyi yazmadan veya söylemeden telefonuna çiz; çizimin büyük ekranda görünür.",
-        "Diğer oyuncular çizime bakıp tahminlerini telefonlarından gönderir.",
+        "Diğer oyuncular çizime bakıp tahminlerini telefonlarından yazar ya da 🎙️ Sesli Cevap ile söyler; doğru söylenen tahmin hemen gönderilir.",
         "Süre bitince veya herkes bilince çizim sırası başka oyuncuya geçer.",
         "Takım Modu'nda lobide Takım'ı seçip takım sayısını belirleyin. Takımları Karıştır ile yeniden dağıtabilir, bir oyuncuya dokunup başka takıma taşıyabilirsiniz. Her takımda en az 2 oyuncu olmalı."
       ],
@@ -74,7 +74,7 @@ export const games: GameDefinition[] = [
       "steps": [
         "Büyük ekrandaki veya telefonundaki emojilere bak.",
         "Emojilerin birlikte ne anlattığını düşün.",
-        "Tahminini telefonuna yazıp gönder; yanlışsa süre içinde tekrar deneyebilirsin."
+        "Tahminini telefonuna yazıp gönder ya da 🎙️ Sesli Cevap ile söyle; doğru söylediğinde cevap hemen gönderilir. Yanlışsa süre içinde tekrar deneyebilirsin."
       ],
       "tip": "Hızlı bilen daha çok puan kazanır. Üst üste doğru tahminler sana ekstra puan getirir."
     },
@@ -114,7 +114,7 @@ export const games: GameDefinition[] = [
       "summary": "Sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
       "steps": [
         "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
-        "Sıra sana gelince telefonunda 🎙️ Sesli Söyle / Hecele düğmesine bas. Kelimeyi söyle ve harf harf hecele: örn. \"KALEM, K - A - L - E - M\". Yalnızca kelimeyi söyleyebilir, yalnızca heceleyebilir veya klavyeyle yazabilirsin.",
+        "Sıra sana gelince telefonunda 🎙️ Söyle ve Hecele düğmesine bas. Önce beş harfli kelimeyi söyle, sonra harf harf hecele: örn. \"KALEM, K - A - L - E - M\". İkisi de gerekli; yalnızca kelimeyi söylemek ya da yalnızca hecelemek tahmin sayılmaz. Mikrofon yoksa klavyeyle yazabilirsin.",
         "Söylediğin harfler herkesin gördüğü büyük tahtaya yazılır ve oyun tahminini değerlendirir. Yeşil: doğru yerde, sarı: kelimede var ama başka yerde, gri: kelimede yok. Renkli harf tablosu tüm harflerin durumunu gösterir.",
         "Herkes oynayınca Etap Özeti gösterilir. Eleme Modu'nda toplam puanı en düşük olan elenir ve izleyici olarak emoji gönderebilir; son kalan kazanır.",
         "Klasik Puan Modu'nda ve tek kişilik oyunda seçilen sayıda etap oynanır, ardından Final Podyumu gösterilir."
