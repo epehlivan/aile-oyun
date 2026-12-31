@@ -116,6 +116,7 @@ export const games: GameDefinition[] = [
         "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
         "Sıra sana gelince telefonunda 🎙️ Sesli Söyle düğmesine bas ve beş harfli kelimeyi söyle: örn. \"kalem\". Kelime duyulunca tahtaya yazılır ve hemen gönderilir. Ses biraz farklı anlaşılırsa oyun duyduğunu en yakın kelimeye çevirebilir. Mikrofon yoksa klavyeyle yazabilirsin.",
         "Söylediğin harfler herkesin gördüğü büyük tahtaya yazılır ve oyun tahminini değerlendirir. Yeşil: doğru yerde, sarı: kelimede var ama başka yerde, gri: kelimede yok. Renkli harf tablosu tüm harflerin durumunu gösterir.",
+        "Çalma Hakkı: Sıradaki oyuncu 5 hakkını kullanır veya süresi biterse kelime hemen açılmaz. Diğer oyuncuların (elenenler hariç) 10 saniye içinde basarak cevaplama hakkı vardır; her oyuncu her kelimede bir kez deneyebilir. İlk basan 10 saniyede sesle veya klavyeyle cevaplar. Doğru cevap 500 puan kazandırır ve bu puan Eleme Modu dahil toplam puana eklenir. Yanlışta çalma düğmesi kalan oyuncular için yeniden açılır. Biri bilince, herkes deneyince ya da kimse basmayınca kelime açılır. Tek kişilik oyunda çalma yoktur.",
         "Herkes oynayınca Etap Özeti gösterilir. Eleme Modu'nda toplam puanı en düşük olan elenir ve izleyici olarak emoji gönderebilir; son kalan kazanır.",
         "Klasik Puan Modu'nda ve tek kişilik oyunda seçilen sayıda etap oynanır, ardından Final Podyumu gösterilir."
       ],

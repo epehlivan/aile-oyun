@@ -60,7 +60,7 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
         options={([60, 90, 120] as const).map(n => ({ value: n, label: n + ' sn' }))} />
       <Choices title="Zorluk" columns={1} value={cfg.lingoLevel} onChange={lingoLevel => set({ lingoLevel })}
         options={lingoLevels} />
-      <p className="setting-note">İlk harf açık gelir. Her kelime için 5 tahmin hakkın var. Yeşil: doğru yerde, sarı: kelimede var, gri: kelimede yok.</p>
+      <p className="setting-note">İlk harf açık gelir. Her kelime için 5 tahmin hakkın var. Yeşil: doğru yerde, sarı: kelimede var, gri: kelimede yok.{online > 1 && ' Haklar veya süre biterse diğer oyuncuların birer çalma hakkı olur; doğru çalan 500 puan alır.'}</p>
     </> : <>
       <Choices title="Soru Seti" columns={2} value={cfg.passaSet} onChange={passaSet => set({ passaSet })}
         options={passaSets.map(x => ({ value: x.id, label: x.label, emoji: x.emoji }))} />

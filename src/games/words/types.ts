@@ -33,7 +33,28 @@ export interface LingoTurn {
   reason: 'solved' | 'timeout' | 'exhausted' | 'skipped' | 'removed' | null;
 }
 
+export const LINGO_STEAL_POINTS = 500;
+export const LINGO_STEAL_MS = 10000;
+
+export interface LingoStealAttempt {
+  playerId: string;
+  word: string;
+  result: 'correct' | 'wrong' | 'timeout' | 'passed' | 'removed';
+}
+
+export interface LingoSteal {
+  reason: 'timeout' | 'exhausted';
+  phase: 'open' | 'answering' | 'done';
+  seq: number;
+  eligible: string[];
+  playerId: string | null;
+  attempts: LingoStealAttempt[];
+  winnerId: string | null;
+  feedback: { playerId: string; text: string } | null;
+}
+
 export interface LingoProgress {
+  stealPoints?: number;
   answer?: string;
   guesses: LingoGuess[];
   status: 'playing' | 'solved' | 'exhausted';
@@ -92,13 +113,14 @@ export interface LingoElimination {
 }
 
 export interface WordPublic {
+  steal?: LingoSteal;
   turn?: LingoTurn;
   elimination?: LingoElimination;
   eliminatedIds?: string[];
   eliminationOrder?: string[];
   soloPractice?: boolean;
   kind: 'lingo' | 'passaparola';
-  stage: 'playing' | 'turn' | 'result';
+  stage: 'playing' | 'steal' | 'turn' | 'result';
   round: number;
   total: number;
   answer: string | null;

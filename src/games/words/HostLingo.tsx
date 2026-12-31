@@ -4,9 +4,11 @@ import { formatScore } from '../../lib/utils';
 import { Avatar, Leaderboard } from '../../components/ui';
 import type { GameState } from '../types';
 import { EliminationBanner } from './Elimination';
+import { ownLingoPoints } from './LingoBoard';
 import { WordBar, WordTimer } from './HostWords';
 import { LingoAlphabet, LingoBoard, turnMessage, useLingoBoardAnimation } from './LingoBoard';
 import { LingoSpellingButton, useLingoAudioLifecycle } from './LingoReveal';
+import { HostStealBanner, HostStealStatus, HostStealWrong, StealCelebration } from './LingoSteal';
 
 export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
   useLingoAudioLifecycle(s);
@@ -35,7 +37,7 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
             return <article key={p.playerId} className={'lt-summary-player ' + (r?.status === 'solved' ? 'solved ' : '') + (e?.lastEliminatedId === p.playerId ? 'out' : '')}>
               <div className="lt-summary-person">
                 <Avatar player={p} size="sm" />
-                <div><strong>{p.name}</strong><small>{r?.status === 'solved' ? '🎉 ' + r.guesses.length + '. denemede bildi' : e?.lastEliminatedId === p.playerId ? 'Elendi · İzleyici' : 'Bu etapta bilemedi'}</small></div>
+                <div><strong>{p.name}</strong><small>{r?.status === 'solved' ? '🎉 ' + r.guesses.length + '. denemede bildi' : e?.lastEliminatedId === p.playerId ? 'Elendi · İzleyici' : 'Bu etapta bilemedi'}{r?.stealPoints ? ' · 🔔 Çalma +' + formatScore(r.stealPoints) : ''}</small></div>
               </div>
               <div className="lt-summary-word" aria-label={'Kelime: ' + (r?.answer ?? w.answer ?? '')}>
                 {Array.from(r?.answer ?? w.answer ?? '').map((ch, i) => <span key={i} className={r?.status === 'solved' ? 'green' : ''}>{ch}</span>)}
@@ -66,8 +68,9 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
     return ao - bo || b.score - a.score || a.joinedAt - b.joinedAt;
   });
 
-  return <section className="wg-host wg-lingo lt-host">
-    <div className="lt-spotlight">
+  return <section className={'wg-host wg-lingo lt-host' + (w.stage === 'steal' ? ' ls-host-stealing' : '')}>
+    <StealCelebration s={s} />
+    {w.stage === 'steal' && w.steal ? <HostStealBanner s={s} /> : <div className="lt-spotlight">
       <div className="lt-spotlight-person">
         <span className="wg-kicker">KELİME AVI · {e ? (remaining === 2 ? 'FİNAL ETABI' : 'ELEME MODU') : w.soloPractice ? 'TEK KİŞİLİK PRATİK' : 'KLASİK MOD'} · {w.round}. ETAP / {w.total}</span>
         <h1 data-testid="lingo-spotlight">🎤 Sıra: <span className="lt-spotlight-avatar">{player?.avatar}</span> <span>{player?.name ?? 'Oyuncu'}</span></h1>
@@ -77,15 +80,16 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
         {w.stage === 'playing' && <WordTimer s={s} />}
       </div>
       {w.stage === 'playing' && <div className="lt-spotlight-bar"><WordBar s={s} /></div>}
-    </div>
+    </div>}
 
     <div className="lt-layout">
       <div className="lt-stage">
         <LingoBoard s={s} animation={animation} size="tv" />
-        <div className={'lt-turn-status ' + (w.stage === 'turn' ? (turn?.reason === 'solved' ? 'success' : 'reveal') : '')} role="status" aria-live="polite">
-          {w.stage === 'turn' ? <>
+        <div className={'lt-turn-status ' + (w.stage === 'turn' ? (turn?.reason === 'solved' || w.steal?.winnerId ? 'success' : 'reveal') : '')} role="status" aria-live="polite">
+          {w.stage === 'steal' && w.steal ? <HostStealStatus s={s} /> : w.stage === 'turn' ? <>
+            {!w.steal?.winnerId && <HostStealWrong s={s} />}
             <strong>{turnMessage(s)}</strong>
-            {turn?.reason !== 'solved' && w.answer && <div className="lt-answer">{Array.from(w.answer).map((ch, i) => <span key={i}>{ch}</span>)}</div>}
+            {turn?.reason !== 'solved' && !w.steal?.winnerId && w.answer && <div className="lt-answer">{Array.from(w.answer).map((ch, i) => <span key={i}>{ch}</span>)}</div>}
             <button className="btn btn-primary btn-sm" onClick={() => c.next()}>
               {nextPlayer ? 'Sıradaki Oyuncu' : 'Etap Özeti'} <ArrowRight size={17} />
             </button>
@@ -105,9 +109,15 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
             const r = w.lingo[p.playerId];
             const out = !!e?.eliminatedIds.includes(p.playerId);
             const current = p.playerId === turn?.playerId;
+            const steal = w.stage === 'steal' ? w.steal : undefined;
             const status = out ? '👀 İzleyici'
-              : current ? (w.stage === 'turn' ? (r?.status === 'solved' ? '🎉 Bildi +' + formatScore(r.points) : 'Sırası tamamlandı') : '🎤 Sırada')
-              : r?.status === 'solved' ? '🎉 Bildi +' + formatScore(r.points)
+              : steal ? (current ? 'Sırası tamamlandı'
+                : steal.playerId === p.playerId ? '🎙️ Cevaplıyor'
+                : steal.attempts.some(a => a.playerId === p.playerId) ? 'Çalma hakkını kullandı'
+                : steal.eligible.includes(p.playerId) ? '🔔 Çalabilir'
+                : 'İzliyor')
+              : current ? (w.stage === 'turn' ? (r?.status === 'solved' ? '🎉 Bildi +' + formatScore(ownLingoPoints(r)) : 'Sırası tamamlandı') : '🎤 Sırada')
+              : r?.status === 'solved' ? '🎉 Bildi +' + formatScore(ownLingoPoints(r))
               : r?.status === 'exhausted' ? 'Tamamladı'
               : order.includes(p.playerId) ? (p.online ? 'Sırasını bekliyor' : 'Bağlantı yok') : 'Sonraki etapta katılacak';
             return <div key={p.playerId} className={'lt-score ' + (current ? 'current ' : '') + (out ? 'out' : '')}>
@@ -119,8 +129,8 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
         </div>
         {e && <p className="lt-rule">Etap sonunda en düşük puanlı yarışmacı elenir.</p>}
         <div className="lt-host-controls">
-          {w.stage === 'playing' && <button className="btn btn-ghost btn-sm full" onClick={() => c.partyAction('skip')}>
-            Bu oyuncuyu geç <SkipForward size={16} />
+          {(w.stage === 'playing' || w.stage === 'steal') && <button className="btn btn-ghost btn-sm full" onClick={() => c.partyAction('skip')}>
+            {w.stage === 'steal' ? 'Çalmayı bitir, kelimeyi aç' : 'Bu oyuncuyu geç'} <SkipForward size={16} />
           </button>}
           <LingoSpellingButton />
         </div>

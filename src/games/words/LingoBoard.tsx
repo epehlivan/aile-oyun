@@ -5,7 +5,12 @@ import { formatScore } from '../../lib/utils';
 import { LINGO_TILE_MS, playLingoSequence } from './lingoAudio';
 import { TURKISH_ALPHABET } from './lingoWords';
 import { markLabels } from './labels';
-import type { TileMark } from './types';
+import type { LingoGuess, LingoProgress, TileMark } from './types';
+import { LINGO_STEAL_POINTS } from './types';
+
+export function ownLingoPoints(p: LingoProgress | undefined): number {
+  return p ? p.points - (p.stealPoints ?? 0) : 0;
+}
 
 export function lingoLetters(s: GameState, revealed = Infinity): Record<string, TileMark> {
   const w = s.words!;
@@ -77,7 +82,8 @@ export function useLingoBoardAnimation(s: GameState, audio: 'host' | 'player' | 
   const prev = previous.current;
   const pending = prev.key === key && count > prev.count;
   const current = anim && anim.key === key ? anim : pending ? { key, row: count - 1, shown: 0 } : null;
-  return current;
+  // During and after a steal, every clue from the original turn is visible.
+  return w.kind === 'lingo' && w.steal ? null : current;
 }
 
 export function LingoBoard({ s, draft, animation, size = 'phone' }: {
@@ -90,12 +96,17 @@ export function LingoBoard({ s, draft, animation, size = 'phone' }: {
   const id = w.turn?.playerId ?? '';
   const guesses = w.lingo[id]?.guesses ?? [];
   const live = draft ?? w.turn?.draft ?? '';
-  return <div className={'lt-board lt-board-' + size} aria-label="Kelime Avı tahmin tablosu" data-testid="lingo-board">
-    {Array.from({ length: 5 }, (_, row) => {
-      const guess = guesses[row];
+  const stolen = w.steal?.winnerId && w.answer ? w.answer : null;
+  const extra = !!stolen && guesses.length >= 5;
+  return <div className={'lt-board lt-board-' + size + (extra ? ' ls-extra' : '')} aria-label="Kelime Avı tahmin tablosu" data-testid="lingo-board">
+    {Array.from({ length: extra ? 6 : 5 }, (_, row) => {
+      const stolenRow = !!stolen && row === guesses.length;
+      const guess: LingoGuess | undefined = stolenRow
+        ? { word: stolen!, marks: ['green', 'green', 'green', 'green', 'green'] }
+        : guesses[row];
       const current = row === guesses.length && w.stage === 'playing';
       const chars = guess ? Array.from(guess.word ?? '') : current ? Array.from(live || w.first) : [];
-      return <div className={'lt-row' + (current ? ' current' : '')} key={s.roundId + ':' + row} data-row={row}>
+      return <div className={'lt-row' + (current ? ' current' : '') + (stolenRow ? ' ls-stolen-row' : '')} key={s.roundId + ':' + row} data-row={row}>
         {Array.from({ length: 5 }, (_, col) => {
           const ch = chars[col] ?? '';
           const hiddenColor = !!guess && !!animation && animation.row === row && col >= animation.shown;
@@ -158,7 +169,11 @@ export function turnMessage(s: GameState): string {
   const progress = w.lingo[turn.playerId];
   const answer = progress?.answer ?? w.answer ?? '';
   if (turn.reason === 'solved') {
-    return '🎉 ' + name + ' ' + (progress?.guesses.length ?? 0) + '. denemede bildi! +' + formatScore(progress?.points ?? 0) + ' puan';
+    return '🎉 ' + name + ' ' + (progress?.guesses.length ?? 0) + '. denemede bildi! +' + formatScore(ownLingoPoints(progress)) + ' puan';
+  }
+  if (w.steal?.winnerId) {
+    const winner = s.players.find(x => x.playerId === w.steal!.winnerId);
+    return '🎉 ' + (winner?.name ?? 'Oyuncu') + ' kelimeyi çaldı! +' + formatScore(LINGO_STEAL_POINTS) + ' puan';
   }
   if (turn.reason === 'timeout') return 'Süre doldu! Kelime: ' + answer;
   if (turn.reason === 'exhausted') return 'Deneme hakları bitti! Kelime: ' + answer;

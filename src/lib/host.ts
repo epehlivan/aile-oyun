@@ -261,7 +261,7 @@ export class HostController {
       return;
     }
 
-    if (isWordGame(s.gameId) && ['lingo_guess', 'passa_answer', 'passa_pass', 'passa_voice'].includes(event)) {
+    if (isWordGame(s.gameId) && ['lingo_guess', 'lingo_steal_buzz', 'lingo_steal_answer', 'lingo_steal_pass', 'passa_answer', 'passa_pass', 'passa_voice'].includes(event)) {
       const next = wordsMessage(s, event, payload);
       if (next !== s) this.commit(next);
       return;
@@ -652,7 +652,7 @@ export class HostController {
         this.commit(next);
         return;
       }
-      if (s.phase === 'party' && s.endsAt && s.words?.stage === 'playing') {
+      if (s.phase === 'party' && s.endsAt && (s.words?.stage === 'playing' || s.words?.stage === 'steal')) {
         const sec = Math.ceil((s.endsAt - now) / 1000);
         const key = s.roundId + ':w:' + sec;
         if (sec <= 5 && sec > 0 && key !== this.lastTick) {

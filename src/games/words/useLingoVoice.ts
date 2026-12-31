@@ -32,6 +32,7 @@ const continuousKey = 'aile-oyun:lingo-continuous';
 
 export function useLingoVoice(options: {
   active: boolean;
+  autoStart?: boolean;
   onSpeech: (text: string, alternatives: string[], final: boolean) => void;
 }) {
   const supported = !!constructor();
@@ -178,6 +179,14 @@ export function useLingoVoice(options: {
     enabledRef.current = false;
     release();
   }, []);
+
+  useEffect(() => {
+    if (!options.autoStart || !activeRef.current || !constructor() || enabledRef.current) return;
+    enabledRef.current = true;
+    setEnabled(true);
+    begin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options.autoStart]);
 
   const toggle = () => {
     sound.unlock();

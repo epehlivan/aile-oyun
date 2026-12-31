@@ -11,6 +11,7 @@ import { LingoAlphabet, LingoBoard, LingoReactions, lingoLetters, turnMessage, u
 import { resolveSpokenLingoWord, isDictionaryWord } from './lingoVoiceParser';
 import { useLingoVoice } from './useLingoVoice';
 import { EliminationBanner } from './Elimination';
+import { PlayerSteal } from './LingoSteal';
 
 const keyboard = [
   Array.from('ERTYUIOPĞÜ'),
@@ -59,7 +60,7 @@ export function PlayerLingo({ c, s, spectator = false }: { c: PlayerController; 
           return <div key={pid}>
             <span>{p.avatar} <strong>{p.name}</strong></span>
             <b>{r?.answer ?? w.answer}</b>
-            <small>{r?.status === 'solved' ? '+' + formatScore(r.points) : '0'}</small>
+            <small>{r?.points ? '+' + formatScore(r.points) : '0'}</small>
           </div>;
         })}
       </div>
@@ -68,6 +69,9 @@ export function PlayerLingo({ c, s, spectator = false }: { c: PlayerController; 
     </section>;
   }
 
+  if (w.stage === 'steal' && w.steal) {
+    return <PlayerSteal key={s.roundId} c={c} s={s} spectator={spectator} />;
+  }
   if (!spectator && turn?.playerId === id && w.stage === 'playing') {
     return <ActiveLingo key={s.roundId} c={c} s={s} />;
   }
@@ -97,7 +101,7 @@ function WatchLingo({ c, s, spectator }: { c: PlayerController; s: GameState; sp
       {w.stage === 'playing' && <WordTimer s={s} offset={c.offset} compact />}
     </div>
     {w.stage === 'playing' && <WordBar s={s} offset={c.offset} />}
-    {w.stage === 'turn' && <div className={'lt-phone-result ' + (turn?.reason === 'solved' ? 'success' : '')} role="status">{turnMessage(s)}</div>}
+    {w.stage === 'turn' && <div className={'lt-phone-result ' + (turn?.reason === 'solved' || w.steal?.winnerId ? 'success' : '')} role="status">{turnMessage(s)}</div>}
     <LingoBoard s={s} animation={animation} />
     <LingoAlphabet s={s} animation={animation} compact />
     <LingoReactions c={c} />
