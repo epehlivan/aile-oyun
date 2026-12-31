@@ -136,12 +136,12 @@ export const games: GameDefinition[] = [
       "summary": "A'dan Z'ye harf çemberini dolaş, her harfin sorusunu cevapla!",
       "steps": [
         "Herkes kendi çemberinde ilerler. Toplam süren 120 saniyedir; süre bitince oyunun sona erer.",
-        "Çemberdeki harfe bak ve o harfle başlayan cevabı telefonuna yaz veya 🎙️ Sesli Cevap ile söyle.",
+        "Çemberdeki harfe bak ve o harfle başlayan cevabı telefonuna yaz veya 🎙️ “Basılı tut ve söyle” düğmesini basılı tutarak söyle. Düğmeyi bırakınca cevabın değerlendirilir. İstersen düğmeye bir kez dokunup söyleyebilirsin; sustuğunda veya tekrar dokunduğunda cevap gönderilir.",
         "Doğru cevap hemen kabul edilir ve sonraki harfe geçilir. Çok kelimeli cevaplarda ana kelimeyi söylemek de yeter, örneğin “üst teras” için “teras”.",
         "Yanlış söylersen veya yazarsan “Yanlış! Doğru cevap: …” görünür, harf kırmızı olur ve sonraki soruya geçilir.",
-        "Bilmiyorsan “Pas” de veya Pas düğmesine bas. Hemen sonraki soruya geçersin; pas geçilen harfler süre bitmeden ikinci turda tekrar gelir."
+        "Bilmiyorsan mikrofon düğmesine basıp “Pas” de veya Pas düğmesine bas. Hemen sonraki soruya geçersin; pas geçilen harfler süre bitmeden ikinci turda tekrar gelir."
       ],
-      "tip": "Her doğru cevap 100 puandır. Eşitlikte süresi daha çok kalan öne geçer. Sesli mod açıkken mikrofon sonraki harfte de dinlemeye devam eder."
+      "tip": "Her doğru cevap 100 puandır. Eşitlikte süresi daha çok kalan öne geçer. Mikrofon yalnızca düğmeye bastığında dinler; aradaki konuşmalar cevap sayılmaz. Her harfte mikrofon düğmesine yeniden basman gerekir."
     },
     title: 'Harf Çemberi',
     description: 'A’dan Z’ye harf çemberini çevir. Bildiğini söyle, bilmediğine pas de!',

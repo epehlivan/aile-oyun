@@ -10,7 +10,7 @@ import { PassaWheel } from './HostWords';
 import { useLingoAudioLifecycle } from './LingoReveal';
 import { PlayerLingo } from './PlayerLingo';
 import { LingoSpectator } from './Elimination';
-import { usePassaVoice } from './usePassaVoice';
+import { PassaPushToTalk } from './PassaPushToTalk';
 
 export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
   useLingoAudioLifecycle(s);
@@ -73,37 +73,31 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
     setError('');
   };
 
+  const cancelVoice = useRef<(() => void) | null>(null);
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!active || waiting || !text.trim()) return;
+    cancelVoice.current?.();
     if (send('passa_answer', { text: text.trim(), seq })) {
       change('');
-      rememberUtterance(text.trim());
     } else setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
   };
 
   const pass = () => {
     if (!active || waiting) return;
+    cancelVoice.current?.();
     if (send('passa_pass', { seq })) {
       change('');
-      rememberUtterance('pas');
     } else setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
   };
 
   const questionSeq = useRef(seq);
-  const questionChangedAt = useRef(Date.now());
-  const utteranceStartedAt = useRef(0);
-  const previousSpoken = useRef('');
   const lastFeedback = useRef('');
-
-  const rememberUtterance = (value: string) => {
-    previousSpoken.current = value;
-  };
 
   useEffect(() => {
     if (questionSeq.current !== seq) {
       questionSeq.current = seq;
-      questionChangedAt.current = Date.now();
       change('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,47 +111,19 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
     else if (run.feedbackKind === 'pass') sound.play('click');
   }, [run?.feedbackId, run?.feedbackKind]);
 
-  const voice = usePassaVoice({
-    voiceKey: 'aile-oyun:voice:' + s.code + ':' + id + ':' + s.gameNumber,
-    active,
-    onTranscript: (spoken, alternatives, isFinal) => {
-      if (!active) return false;
-      if (!utteranceStartedAt.current) utteranceStartedAt.current = Date.now();
-      if (!isFinal) {
-        change(spoken);
-        return false;
-      }
-      const started = utteranceStartedAt.current || Date.now();
-      utteranceStartedAt.current = 0;
-      const tail = started < questionChangedAt.current
-        || (Date.now() - questionChangedAt.current < 900 && sameSpoken(spoken, previousSpoken.current));
-      if (tail) return false;
-      previousSpoken.current = spoken;
-      change(spoken);
-      if (!c.sendGame('passa_voice', { transcripts: alternatives, final: true, seq: questionSeq.current, requestId: uid() })) {
-        setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
-      }
-      return false;
-    },
-  });
-
   if (!run) return <div className="player-center glass inset-message"><h2>Harf Çemberi hazırlanıyor…</h2></div>;
 
-  const voiceControl = <div className={'pp-voice ' + (voice.enabled ? 'on ' : '') + (voice.listening ? 'listening' : '')}>
-    <button type="button" className="pp-mic" onClick={voice.toggle}
-      disabled={!voice.supported} aria-pressed={voice.enabled}
-      aria-label={voice.enabled ? 'Sesli Mod Açık — mikrofonu kapat' : '🎙️ Sesli Cevap'}>
-      <span className="pp-mic-icon" aria-hidden="true">🎙️</span>
-      <span className="pp-mic-copy">
-        <strong>{voice.enabled ? 'Sesli Mod Açık' : 'Sesli Cevap'}</strong>
-        <small>{voice.enabled
-          ? (voice.listening ? 'Dinliyorum... Cevabı söyle veya “Pas” de' : active ? 'Mikrofon hazırlanıyor…' : 'Süren doldu')
-          : 'Dokun, Türkçe söyle; cevap hemen değerlendirilir'}</small>
-      </span>
-      {voice.enabled && <span className="pp-mic-stop">Kapat</span>}
-    </button>
-    {voice.problem && <p className="pp-voice-note" role="status">{voice.problem}</p>}
-  </div>;
+  const voiceControl = <PassaPushToTalk
+    active={active} blocked={waiting} seq={seq} cancelRef={cancelVoice}
+    onTranscript={(transcripts, spokenSeq) => {
+      if (!active || spokenSeq !== seq) return false;
+      if (c.sendGame('passa_voice', { transcripts, final: true, seq: spokenSeq, requestId: uid() })) {
+        setError('');
+        return true;
+      }
+      setError('Bağlantı kurulamadı. Lütfen tekrar dene.');
+      return false;
+    }} />;
 
   return <section className="wg-player wg-passa animate-in">
     <div className="wg-player-top">
@@ -181,11 +147,13 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       </div>
       <div className="pp-phone-answer-area">
         <form onSubmit={submit}>
-          <input className="input pp-input" value={text} onChange={e => change(e.target.value)}
+          {voiceControl}
+          <input className="input pp-input pp-ptt-input" value={text}
+            onFocus={() => cancelVoice.current?.()}
+            onChange={e => { cancelVoice.current?.(); change(e.target.value); }}
             placeholder={run.first + ' ile başlayan cevabın…'} aria-label="Harf Çemberi cevabı"
             lang="tr" maxLength={80} autoComplete="off" autoCorrect="off" autoCapitalize="characters"
             spellCheck={false} enterKeyHint="send" />
-          {voiceControl}
           <div className="pp-phone-buttons">
             <button type="submit" className="btn btn-primary" disabled={waiting || !text.trim()}><Send size={18} /> Gönder</button>
             <button type="button" className="btn pp-pass-btn" disabled={waiting} onClick={pass}>Pas ⏭️</button>
@@ -200,12 +168,6 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       <Leaderboard state={s} me={id} limit={4} />
     </div>
   </section>;
-}
-
-function sameSpoken(a: string, b: string) {
-  const norm = (v: string) => v.toLocaleLowerCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const x = norm(a), y = norm(b);
-  return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
 }
 
 function PassaPhoneClock({ run, offset }: { run: PassaRun; offset: number }) {

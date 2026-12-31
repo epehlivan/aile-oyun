@@ -406,7 +406,7 @@ export function wordsMessage(s: S, event: string, payload: any): S {
   const now = Date.now();
 
   // Voice transcripts are checked by the host without revealing the answer.
-  // Unrecognized speech never counts as a wrong answer.
+  // Empty or filler-only speech does not count as a wrong answer.
   if (event === 'passa_voice' && w.passaRuns) {
     if (w.kind !== 'passaparola') return s;
     const run = w.passaRuns[id];
@@ -813,7 +813,7 @@ const passaFillers = new Set([
   'ee', 'eee', 'eeee', 'ii', 'iii', 'iii', 'hmm', 'hm', 'himm', 'sey', 'yani', 'iste', 'hı', 'hi', 'mmm', 'mm', 'eh', 'ah', 'of', 'ya',
 ]);
 
-function isPassaNoise(text: string): boolean {
+export function isPassaNoise(text: string): boolean {
   const n = normalize(text);
   if (!n) return true;
   const tokens = n.split(' ').filter(Boolean);
