@@ -368,3 +368,14 @@
 @media (min-width: 761px) and (max-height: 860px) {
   .party-result-host .result-board { max-width: calc((100dvh - 380px) * 4 / 3); }
 }
+
+/* Takım tur özeti: "Sıradaki Takım" ve otomatik devam notu 720p TV'de görünsün */
+@media (min-width: 761px) and (max-height: 860px) {
+  .team-result-host .screen-heading h1 { font-size: 36px; }
+  .team-result-host .result-board { max-width: calc((100dvh - 330px) * 4 / 3); }
+  .team-result-host .team-result-card { padding: 8px 14px; gap: 2px; }
+  .team-result-host .team-result-team { font-size: 22px; }
+  .team-result-host .team-result-points { font-size: 32px; }
+  .team-result-host .team-score { padding: 5px 10px; }
+  .team-result-host .screen-actions { margin-top: 8px; }
+}
