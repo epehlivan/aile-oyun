@@ -276,6 +276,8 @@ export function Podium({ state, compact = false }: { state: GameState; compact?:
 }
 
 export function Awards({ state }: { state: GameState }) {
+  // Quiz ödülleri (En Hızlı Parmak, Seri Ustası, Bilgi Küpü) yalnızca bilgi yarışmasında anlamlı.
+  if (state.gameId !== 'quiz') return null;
   const awards = awardsFor(state.players);
   if (!awards.length) return null;
   return <div className="awards">
