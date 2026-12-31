@@ -207,7 +207,7 @@ export const games: GameDefinition[] = [
         'Kontrolü alan takımın oyuncuları sırayla telefonlarından yazar ya da 🎙️ Sesli Cevap ile söyler. Doğru cevap büyük ekranda açılır, yanlış cevap ❌ hata olur. 3 hatada sıra rakibe geçer.',
         '3 hatadan sonra diğer takım tek bir çalma denemesi yapar: takım konuşur, bir oyuncu cevabı gönderir. Bilirse turun puanlarını çalar, bilemezse puanlar kontrol takımında kalır. Tur sonunda kalan cevaplar açılır.',
       ],
-      tip: 'Tur puanı açılan cevapların toplamıdır. Çarpan açıksa sondan bir önceki tur ×2, son tur ×3 puan değerindedir. Ses tanıma ya da eş anlamlı bir kelime kaçarsa ev sahibi büyük ekranda kapalı cevaba dokunarak açabilir, yanlış sayılan bir hatayı “Son hatayı geri al” ile silebilir. Soruların cevapları ve puanları gerçek bir anket değildir; eğlence için hazırlanmış tahminlerdir.',
+      tip: 'Tur puanı açılan cevapların toplamıdır. Çarpan açıksa sondan bir önceki tur ×2, son tur ×3 puan değerindedir. Ses tanıma ya da eş anlamlı bir kelime kaçarsa ev sahibi “Cevap anahtarı” düğmesiyle cevapları yalnızca kendisi görüp tahtadaki sıraya dokunarak açabilir, yanlış sayılan bir hatayı “Son hatayı geri al” ile silebilir. Soruların cevapları ve puanları gerçek bir anket değildir; eğlence için hazırlanmış tahminlerdir.',
     },
     title: 'Halk Ne Diyor?',
     description: '100 kişiye sorduk! Takımını kur, buzzera ilk bas ve en popüler cevapları bul.',

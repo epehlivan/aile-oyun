@@ -1,4 +1,5 @@
-import { ArrowRight, RotateCcw, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Eye, EyeOff, RotateCcw, X } from 'lucide-react';
 import type { HostController } from '../../lib/host';
 import type { HostState } from '../types';
 import { teamDef } from '../party/teams';
@@ -12,6 +13,8 @@ export function HostHalk({ c, s }: { c: HostController; s: HostState }) {
   const stealTeam = stealTeamOf(h);
   const turnPlayer = findPlayer(s, h.turnId);
   const act = (a: string) => c.partyAction(a);
+  const [showKey, setShowKey] = useState(false);
+  const keyAvailable = ['faceoff', 'answer', 'play', 'steal'].includes(h.stage) && !!s.halkSecret;
 
   let status = '';
   if (h.stage === 'faceoff') status = 'Buzzer zamanı! İki oyuncu da hazır olsun.';
@@ -101,11 +104,19 @@ export function HostHalk({ c, s }: { c: HostController; s: HostState }) {
         <span className="halk-hint">Ses tanıma ya da eş anlamlı kaçırırsa, söylenen cevabın kapalı sırasına dokunarak açabilirsin.</span>
         <button className="btn btn-ghost btn-sm" onClick={() => act('wrong')}><X size={16} /> Yanlış say</button>
       </>}
+      {keyAvailable && <button className="btn btn-ghost btn-sm" onClick={() => setShowKey(v => !v)} data-testid="halk-key-toggle">
+        {showKey ? <EyeOff size={16} /> : <Eye size={16} />} {showKey ? 'Cevap anahtarını gizle' : 'Cevap anahtarı (yalnızca ev sahibi)'}
+      </button>}
       {h.canUndo && <button className="btn btn-ghost btn-sm" onClick={() => act('undo')} data-testid="halk-undo"><RotateCcw size={16} /> Son hatayı geri al</button>}
       {h.stage === 'roundEnd' && <button className="btn btn-primary btn-lg" onClick={() => act('next')} data-testid="halk-next">
         {h.round >= h.total ? 'Podyuma geç' : 'Sonraki Tur'} <ArrowRight size={20} />
       </button>}
     </div>
+    {showKey && keyAvailable && <div className="halk-key glass" data-testid="halk-key">
+      <strong>Cevap anahtarı</strong><small>Oyunculara göstermeyin. Açmak için tahtadaki sıraya dokunun.</small>
+      <ol>{s.halkSecret!.question.answers.map((a, i) => <li key={i} className={h.tiles[i]?.revealed ? 'open' : ''}><span>{a.text}</span><b>{a.points}</b></li>)}</ol>
+      <button className="btn btn-light btn-sm" onClick={() => setShowKey(false)}>Kapat</button>
+    </div>}
   </section>;
 }
 
