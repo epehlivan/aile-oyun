@@ -11,6 +11,7 @@ import { useLingoAudioLifecycle } from './LingoReveal';
 import { PlayerLingo } from './PlayerLingo';
 import { LingoSpectator } from './Elimination';
 import { PassaPushToTalk } from './PassaPushToTalk';
+import { passaPlayerName, passaTurnLabel } from './passaTurns';
 
 export function PlayerWords({ c, s }: { c: PlayerController; s: GameState }) {
   useLingoAudioLifecycle(s);
@@ -64,7 +65,9 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
   const [text, setText] = useState(() => load<string>(key, 'session') ?? '');
   const [error, setError] = useState('');
   const { waiting, send } = usePending(c, s);
-  const active = !!run && !run.done && w.stage === 'playing';
+  const turn = w.passaTurn;
+  const myTurn = !turn || turn.playerId === id;
+  const active = !!run && !run.done && w.stage === 'playing' && myTurn && !turn?.handover && !run.paused;
   const seq = run?.seq ?? 0;
 
   const change = (value: string) => {
@@ -117,7 +120,7 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
     active={active} blocked={waiting} seq={seq} cancelRef={cancelVoice}
     onTranscript={(transcripts, spokenSeq) => {
       if (!active || spokenSeq !== seq) return false;
-      if (c.sendGame('passa_voice', { transcripts, final: true, seq: spokenSeq, requestId: uid() })) {
+      if (c.sendGame('passa_voice', { transcripts, final: true, seq: spokenSeq, requestId: uid(), ...(turn ? { turn: turn.number } : {}) })) {
         setError('');
         return true;
       }
@@ -131,16 +134,39 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
       <PassaPhoneClock run={run} offset={c.offset} />
     </div>
 
+    {turn && <div className={'pp-turn-banner phone' + (turn.handover ? ' handover' : '') + (myTurn ? ' mine' : '')} role="status" aria-live="polite">
+      <div>
+        <strong>{passaTurnLabel(passaPlayerName(s, turn.playerId))}{turn.handover ? '!' : ''}</strong>
+        <small>{myTurn
+          ? (turn.handover ? 'Sıra sende! Hazırlan, süren birazdan başlıyor…' : 'Sıra sende · Doğru bilirsen devam edersin')
+          : run.done ? 'Oyunun bitti, diğer oyuncuları izliyorsun'
+          : 'Sıranı bekle · Süren duraklatıldı'}</small>
+      </div>
+    </div>}
+
     <div className="pp-phone-circle">
       <PassaWheel run={run} showClue={false} />
     </div>
 
-    {run.feedback && <div className={'pp-phone-feedback ' + run.feedbackKind} aria-live="assertive">{run.feedback}</div>}
+    {run.feedback && (!turn || myTurn) && <div className={'pp-phone-feedback ' + run.feedbackKind} aria-live="assertive">{run.feedback}</div>}
 
     {run.done ? <div className="wg-player-result glass">
       <div className="wg-result-emoji">🏁</div>
       <h2>{run.feedbackKind === 'done' || run.remainingMs === 0 ? 'Süre doldu!' : 'Çember tamamlandı!'}</h2>
       <p className="muted">{run.correct} doğru cevap. Diğer oyuncular bekleniyor.</p>
+    </div> : turn && !myTurn ? <div className="glass pp-phone-card pp-waiting">
+      <h2>Senin çemberin bekliyor</h2>
+      <div className="pp-waiting-stats">
+        <span><b>{run.correct}</b>Doğru</span>
+        <span><b>{run.letters.filter(l => l === 'passed').length}</b>Pas</span>
+        <span><b>{run.letters.filter(l => l === 'missed').length}</b>Yanlış</span>
+      </div>
+      <p>Sıra sana gelince {run.first} harfiyle kaldığın yerden devam edeceksin.</p>
+      <PlayerTurnLatest s={s} />
+    </div> : turn?.handover ? <div className="glass pp-phone-card pp-waiting">
+      <h2>Hazır mısın?</h2>
+      <p>Sıra sana geldi. Süren başlayınca cevabını verebilirsin.</p>
+      <PlayerTurnLatest s={s} />
     </div> : <>
       <div className="pp-phone-card glass pp-phone-clue-only">
         <p>{run.clue}</p>
@@ -170,16 +196,28 @@ function PlayerPassa({ c, s }: { c: PlayerController; s: GameState }) {
   </section>;
 }
 
+function PlayerTurnLatest({ s }: { s: GameState }) {
+  const latest = s.words?.passaTurn?.latest;
+  if (!latest) return null;
+  // Watching players only see the result, never the answer itself.
+  const result = latest.feedbackKind === 'correct' ? 'Doğru bildi!'
+    : latest.feedbackKind === 'wrong' ? 'Yanlış cevap verdi.'
+    : latest.feedbackKind === 'pass' ? 'Pas dedi.'
+    : latest.feedbackKind === 'done' ? 'Sırasını tamamladı.' : '';
+  if (!result) return null;
+  return <div className={'pp-turns-note ' + latest.feedbackKind}><b>{latest.name}:</b> {result}</div>;
+}
+
 function PassaPhoneClock({ run, offset }: { run: PassaRun; offset: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(t);
   }, []);
-  const remaining = run.done ? run.remainingMs : Math.max(0, run.endsAt - (now + offset));
+  const remaining = run.done || run.paused ? run.remainingMs : Math.max(0, run.endsAt - (now + offset));
   const sec = Math.ceil(remaining / 1000);
   return <div className={'pp-total-clock compact ' + (sec <= 10 && !run.done ? 'urgent' : '')} role="timer" aria-label={sec + ' saniye kaldı'}>
-    <span className="pp-total-label">Kalan süre</span>
+    <span className="pp-total-label">{run.paused && !run.done ? 'Duraklatıldı' : 'Kalan süre'}</span>
     <strong>{sec}</strong><small>sn</small>
   </div>;
 }

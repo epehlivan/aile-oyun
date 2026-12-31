@@ -135,11 +135,13 @@ export const games: GameDefinition[] = [
     howToPlay: {
       "summary": "A'dan Z'ye harf çemberini dolaş, her harfin sorusunu cevapla!",
       "steps": [
-        "Herkes kendi çemberinde ilerler. Toplam süren 120 saniyedir; süre bitince oyunun sona erer.",
+        "Herkesin kendi çemberi, soruları ve toplam süresi vardır (varsayılan 120 saniye). Birden fazla kişi oynuyorsa sırayla oynanır; yalnızca sırası gelen oyuncunun süresi akar.",
+        "Doğru cevap veren oyuncu kendi çemberinde devam eder. Pas deyince veya yanlış cevap verince sıra sonraki oyuncuya geçer; o oyuncu kaldığı yerden devam eder.",
+        "Süresi biten veya çemberini tamamlayan oyuncular atlanır. Tek başına oynarken çemberinde sonuna kadar sen ilerlersin. Kimse oynayamaz hale gelince oyun biter ve podyum gösterilir.",
         "Çemberdeki harfe bak ve o harfle başlayan cevabı telefonuna yaz veya 🎙️ “Basılı tut ve söyle” düğmesini basılı tutarak söyle. Düğmeyi bırakınca cevabın değerlendirilir. İstersen düğmeye bir kez dokunup söyleyebilirsin; sustuğunda veya tekrar dokunduğunda cevap gönderilir.",
         "Doğru cevap hemen kabul edilir ve sonraki harfe geçilir. Çok kelimeli cevaplarda ana kelimeyi söylemek de yeter, örneğin “üst teras” için “teras”.",
-        "Yanlış söylersen veya yazarsan “Yanlış! Doğru cevap: …” görünür, harf kırmızı olur ve sonraki soruya geçilir.",
-        "Bilmiyorsan mikrofon düğmesine basıp “Pas” de veya Pas düğmesine bas. Hemen sonraki soruya geçersin; pas geçilen harfler süre bitmeden ikinci turda tekrar gelir."
+        "Yanlış söylersen veya yazarsan “Yanlış! Doğru cevap: …” görünür ve harf kırmızı olur.",
+        "Bilmiyorsan mikrofon düğmesine basıp “Pas” de veya Pas düğmesine bas. Pas geçilen harfler süre bitmeden ikinci turda tekrar gelir."
       ],
       "tip": "Her doğru cevap 100 puandır. Eşitlikte süresi daha çok kalan öne geçer. Mikrofon yalnızca düğmeye bastığında dinler; aradaki konuşmalar cevap sayılmaz. Her harfte mikrofon düğmesine yeniden basman gerekir."
     },

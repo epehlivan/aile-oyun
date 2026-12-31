@@ -66,7 +66,7 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
         options={passaSets.map(x => ({ value: x.id, label: x.label, emoji: x.emoji }))} />
       <Choices title="Toplam Süre" value={cfg.passaTime === 90 || cfg.passaTime === 180 ? cfg.passaTime : 120} onChange={passaTime => set({ passaTime })}
         options={([90, 120, 180] as const).map(n => ({ value: n, label: n + ' sn' }))} />
-      <p className="setting-note">Herkes kendi çemberinde ilerler ve toplam süre boyunca cevaplar. Pas deyince hemen sonraki soruya geçilir; pas geçilen harfler süre bitmeden ikinci turda yeniden sorulur.</p>
+      <p className="setting-note">Birden fazla oyuncu varsa herkes kendi çemberinde sırayla oynar; yalnızca sırası gelen oyuncunun süresi akar. Doğru cevapta devam edilir, pas veya yanlış cevapta sıra diğer oyuncuya geçer.</p>
     </>}
     <button className="btn btn-primary btn-lg full start-btn"
       disabled={online === 0 || c.status !== 'connected' || !dataReady}

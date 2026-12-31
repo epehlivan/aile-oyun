@@ -8,6 +8,7 @@ import { passaSets, WHEEL_LETTERS } from './passaparolaClues';
 import { HostLingo } from './HostLingo';
 
 import { markLabels } from './labels';
+import { passaPlayerName, passaTurnLabel } from './passaTurns';
 export { markLabels };
 
 export function WordTimer({ s, offset = 0, compact = false }: { s: GameState; offset?: number; compact?: boolean }) {
@@ -44,7 +45,7 @@ const statusLabels = {
 };
 
 function remainingOf(run: PassaRun, now: number) {
-  if (run.done) return run.remainingMs;
+  if (run.done || run.paused) return run.remainingMs;
   return Math.max(0, run.endsAt - now);
 }
 
@@ -95,7 +96,91 @@ export function PassaWheel({ run, showClue }: { run: PassaRun; showClue: boolean
   </div>;
 }
 
+function HostPassaTurns({ s }: { s: GameState }) {
+  const now = useNow(200);
+  const w = s.words!;
+  const turn = w.passaTurn!;
+  const runs = w.passaRuns ?? {};
+  const run = runs[turn.playerId];
+  const player = s.players.find(p => p.playerId === turn.playerId);
+  const cfg = wordSettings(s.settings);
+  const setLabel = passaSets.find(x => x.id === cfg.passaSet)?.label;
+  if (!run) return null;
+  const name = passaPlayerName(s, turn.playerId);
+  const remaining = run.done || run.paused ? run.remainingMs : Math.max(0, run.endsAt - now);
+  const sec = Math.ceil(remaining / 1000);
+  const total = Math.max(1, run.totalMs ?? (run.endsAt - run.startedAt));
+  const others = turn.order
+    .filter(id => id !== turn.playerId)
+    .map(id => s.players.find(p => p.playerId === id))
+    .filter((p): p is NonNullable<typeof p> => !!p && !!runs[p.playerId]);
+
+  return <section className={'wg-host wg-passa pp-turns animate-in' + (others.length > 6 ? ' many' : '')}>
+    <div className="pp-heading pp-turns-heading">
+      <div>
+        <span className="wg-kicker">{setLabel} · SIRAYLA OYUN</span>
+        <h1>HARF <span>ÇEMBERİ</span></h1>
+      </div>
+      <div className={'pp-turn-banner' + (turn.handover ? ' handover' : '')} role="status" aria-live="assertive" key={turn.number + ':' + turn.handover}>
+        {player && <Avatar player={player} size="md" />}
+        <div>
+          <strong>{passaTurnLabel(name)}{turn.handover ? '!' : ''}</strong>
+          <small>{turn.handover ? 'Hazırlan, süre birazdan başlıyor…' : (run.pass === 2 ? 'İkinci tur' : 'İlk tur') + ' · Doğru bilirsen devam edersin'}</small>
+        </div>
+      </div>
+    </div>
+
+    <div className="pp-layout pp-turns-layout">
+      <div className="pp-stage">
+        <PassaWheel run={{ ...run, feedback: '' }} showClue={false} />
+      </div>
+      <aside className="pp-side pp-turns-side">
+        <div className="glass pp-panel pp-turns-active">
+          <div className="pp-player">
+            {player && <Avatar player={player} size="sm" />}
+            <div><strong>{name}</strong><small>{run.correct} doğru</small></div>
+            <b>{formatScore(player?.score ?? 0)}</b>
+          </div>
+          <div className={'pp-total-clock big ' + (sec <= 10 ? 'urgent' : '')} role="timer" aria-label={sec + ' saniye kaldı'}>
+            <span className="pp-total-label">{run.paused ? 'Süre durdu' : 'Kalan süre'}</span>
+            <strong>{sec}</strong><small>sn</small>
+            <i style={{ width: Math.max(0, Math.min(100, remaining / total * 100)) + '%' }} />
+          </div>
+        </div>
+        <div className="glass pp-panel pp-turns-clue">
+          <span className="wg-kicker">{run.first} HARFİ</span>
+          <p>{run.clue}</p>
+        </div>
+        <div className="pp-turns-feedback" aria-live="polite">
+          {turn.latest && <div className={'pp-turns-note ' + turn.latest.feedbackKind}>
+            <b>{turn.latest.name}:</b> {turn.latest.feedback}
+          </div>}
+        </div>
+      </aside>
+    </div>
+
+    <div className="pp-turns-strip" aria-label="Diğer oyuncular">
+      {others.map(p => {
+        const r = runs[p.playerId];
+        const seconds = Math.ceil((r.done || r.paused ? r.remainingMs : Math.max(0, r.endsAt - now)) / 1000);
+        return <article className={'glass pp-turns-other' + (r.done ? ' done' : '')} key={p.playerId} data-player={p.playerId}>
+          <div className="pp-turns-other-head">
+            <Avatar player={p} size="sm" />
+            <strong title={p.name}>{p.name}</strong>
+          </div>
+          <div className="pp-turns-other-stats">
+            <span>{r.correct} doğru</span>
+            <b>{seconds} sn</b>
+          </div>
+          <small>{r.done ? (r.remainingMs === 0 ? '🏁 Süre doldu' : '🏁 Tamamladı') : 'Süre duraklatıldı'}</small>
+        </article>;
+      })}
+    </div>
+  </section>;
+}
+
 function HostPassa({ s }: { s: GameState }) {
+  if (s.words?.passaTurn) return <HostPassaTurns s={s} />;
   const w = s.words!;
   const players = s.players.filter(p => s.participants.includes(p.playerId));
   const runs = w.passaRuns ?? {};

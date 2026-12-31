@@ -68,6 +68,18 @@ export interface PassaRun {
   feedbackKind: '' | 'correct' | 'wrong' | 'pass' | 'done';
   feedbackId: string;
   shownAnswer: string | null;
+  paused?: boolean;
+  totalMs?: number;
+}
+
+export interface PassaTurn {
+  order: string[];
+  playerId: string;
+  number: number;
+  handover: boolean;
+  readyAt: number;
+  previous?: { playerId: string; name: string; feedback: string; feedbackKind: PassaRun['feedbackKind'] };
+  latest?: { playerId: string; name: string; feedback: string; feedbackKind: PassaRun['feedbackKind'] };
 }
 
 export interface LingoElimination {
@@ -98,6 +110,7 @@ export interface WordPublic {
   clue: string;
   responses: Record<string, PassaResponse>;
   passaRuns?: Record<string, PassaRun>;
+  passaTurn?: PassaTurn;
   closeAt: number;
   processed: string[];
 }
