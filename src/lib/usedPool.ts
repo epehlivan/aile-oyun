@@ -1,6 +1,6 @@
 import { shuffle } from './utils';
 
-export const POOL_GAMES = ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola'] as const;
+export const POOL_GAMES = ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola', 'halk'] as const;
 const PREFIX = 'aile-oyun:used:';
 const EVENT = 'aile-oyun:used-changed';
 const memory = new Map<string, string[]>();

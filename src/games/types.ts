@@ -2,6 +2,7 @@ import type { CategoryId, Difficulty, Question } from './quiz/questions';
 import type { PartyPublic, PartySecret, PartySettings } from './party/types';
 import type { WordPublic, WordSecret, WordSettings } from './words/types';
 import type { FamilyPublic, FamilySecret, FamilySettings } from './family/types';
+import type { HalkPublic, HalkSecret, HalkSettings } from './halk/types';
 
 export type Phase = 'lobby' | 'prepare' | 'question' | 'reveal' | 'scoreboard' | 'party' | 'final' | 'closed';
 export type Level = 'family' | 'kids' | 'hard';
@@ -13,6 +14,7 @@ export interface Settings {
   party?: PartySettings;
   words?: WordSettings;
   family?: FamilySettings;
+  halk?: HalkSettings;
 }
 
 export interface PlayerInfo {
@@ -83,6 +85,7 @@ export interface GameState {
   party?: PartyPublic | null;
   words?: WordPublic | null;
   family?: FamilyPublic | null;
+  halk?: HalkPublic | null;
 }
 
 export interface HostState extends GameState {
@@ -92,6 +95,7 @@ export interface HostState extends GameState {
   partySecret?: PartySecret | null;
   wordsSecret?: WordSecret | null;
   familySecret?: FamilySecret | null;
+  halkSecret?: HalkSecret | null;
 }
 
 export interface GameEngine {

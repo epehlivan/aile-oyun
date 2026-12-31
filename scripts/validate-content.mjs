@@ -40,6 +40,8 @@ const emojiPuzzles = readData('emoji');
 const spyWords = readData('agent');
 const lingoWords = readData('lingo');
 const passaClues = readData('passaparola');
+const halkQuestions = readData('halk');
+const { matchHalkAnswer } = await load('src/games/halk/match.ts');
 const { WHEEL_LETTERS } = await load('src/games/words/passaparolaClues.ts');
 const { POOL_TOTALS } = await load('src/games/pools.ts');
 const { categories } = await load('src/games/quiz/engine.ts');
@@ -214,6 +216,34 @@ for (const level of Object.keys(MEMORY_LEVELS)) {
   }
 }
 console.log('Hafıza Ustası: ' + MEMORY_ITEMS.length + ' resim');
+
+// Halk Ne Diyor?
+check(halkQuestions.length >= 500, 'Halk Ne Diyor?: expected at least 500, got ' + halkQuestions.length);
+unique('Halk IDs', halkQuestions, q => q.id);
+unique('Halk questions', halkQuestions, q => normalize(q.q));
+for (const q of halkQuestions) {
+  check(nonempty(q.q), 'Halk empty question: ' + q.id);
+  check(Array.isArray(q.answers) && q.answers.length === 5, 'Halk needs 5 answers: ' + q.id);
+  if (!Array.isArray(q.answers)) continue;
+  let prev = Infinity, sum = 0;
+  const keys = [];
+  for (const a of q.answers) {
+    check(nonempty(a.text), 'Halk empty answer: ' + q.id);
+    check(Number.isInteger(a.points) && a.points > 0, 'Halk invalid points: ' + q.id);
+    check(a.points <= prev, 'Halk points not descending: ' + q.id);
+    prev = a.points; sum += a.points;
+    check(Array.isArray(a.accepted) && a.accepted.every(nonempty), 'Halk invalid accepted list: ' + q.id + ' ' + a.text);
+    keys.push(normalize(a.text), ...(Array.isArray(a.accepted) ? a.accepted.map(normalize) : []));
+  }
+  check(sum <= 100, 'Halk points sum over 100: ' + q.id);
+  check(new Set(q.answers.map(a => normalize(a.text))).size === q.answers.length, 'Halk duplicate answers: ' + q.id);
+  check(new Set(keys).size === keys.length, 'Halk variant shared between answers: ' + q.id);
+  q.answers.forEach((a, i) => {
+    check(matchHalkAnswer(a.text, q.answers) === i, 'Halk answer does not match itself: ' + q.id + ' ' + a.text);
+    for (const v of a.accepted ?? []) check(matchHalkAnswer(v, q.answers) === i, 'Halk variant mismatch: ' + q.id + ' ' + v + ' -> ' + matchHalkAnswer(v, q.answers));
+  });
+}
+console.log('Halk Ne Diyor?: ' + halkQuestions.length + ' soru');
 
 if (errors.length) {
   console.error(errors.join('\n'));

@@ -8,6 +8,7 @@ export const POOL_TOTALS: Record<string, number> = {
   agent: 2000,
   lingo: 2000,
   passaparola: 2000,
+  halk: 504,
 };
 
 export const gamePools: Record<string, { unit: string }> = {
@@ -17,6 +18,7 @@ export const gamePools: Record<string, { unit: string }> = {
   agent: { unit: 'kelime' },
   lingo: { unit: 'kelime' },
   passaparola: { unit: 'ipucu' },
+  halk: { unit: 'soru' },
 };
 
 export const poolFreeNotes: Record<string, string> = {

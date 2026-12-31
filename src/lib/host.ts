@@ -13,6 +13,10 @@ import { partyAction, partyMessage, partyPresenceChanged, partyTick, startParty 
 import { isWordGame } from '../games/words/types';
 import { isFamilyGame } from '../games/family/types';
 import { FAMILY_EVENTS, familyAction, familyMessage, familyPresenceChanged, familyTick, familyTicking, startFamily } from '../games/family/engine';
+import { HALK_EVENTS, halkAction, halkMessage, halkPresenceChanged, startHalk } from '../games/halk/engine';
+import { isHalkGame } from '../games/halk/types';
+import { halkStartProblem } from '../games/halk/teams';
+import { defaultHalkSettings } from '../games/halk/types';
 import { applyLingoDraft, startWords, wordsAction, wordsMessage, wordsPlayerRemoved, wordsPresenceChanged, wordsTick } from '../games/words/engine';
 
 export const MAX_PLAYERS = 16;
@@ -44,8 +48,8 @@ export function createHostState(code: string, gameId: string) {
 }
 
 export function publicState(s: HostState): GameState {
-  const { deck: _deck, answers: _answers, seen: _seen, partySecret: _secret, wordsSecret: _wordsSecret, familySecret: _familySecret, ...rest } = s;
-  void _deck; void _answers; void _seen; void _secret; void _wordsSecret; void _familySecret;
+  const { deck: _deck, answers: _answers, seen: _seen, partySecret: _secret, wordsSecret: _wordsSecret, familySecret: _familySecret, halkSecret: _halkSecret, ...rest } = s;
+  void _deck; void _answers; void _seen; void _secret; void _wordsSecret; void _familySecret; void _halkSecret;
   return rest;
 }
 
@@ -163,7 +167,7 @@ export class HostController {
 
   partyAction(action: string) {
     if (!this.dataReady()) return;
-    const next = isFamilyGame(this.state.gameId) ? familyAction(this.state, action) : isWordGame(this.state.gameId) ? wordsAction(this.state, action) : partyAction(this.state, action);
+    const next = isHalkGame(this.state.gameId) ? halkAction(this.state, action) : isFamilyGame(this.state.gameId) ? familyAction(this.state, action) : isWordGame(this.state.gameId) ? wordsAction(this.state, action) : partyAction(this.state, action);
     if (next !== this.state) this.commit(next);
   }
 
@@ -209,7 +213,7 @@ export class HostController {
     });
     if (changed) {
       const next = { ...this.state, players };
-      this.commit(isFamilyGame(next.gameId) ? familyPresenceChanged(next) : isWordGame(next.gameId) ? wordsPresenceChanged(next) : isPartyGame(next.gameId) ? partyPresenceChanged(next) : next);
+      this.commit(isHalkGame(next.gameId) ? halkPresenceChanged(next) : isFamilyGame(next.gameId) ? familyPresenceChanged(next) : isWordGame(next.gameId) ? wordsPresenceChanged(next) : isPartyGame(next.gameId) ? partyPresenceChanged(next) : next);
       this.checkAllAnswered();
     }
   }
@@ -259,6 +263,12 @@ export class HostController {
 
     if (isWordGame(s.gameId) && ['lingo_guess', 'passa_answer', 'passa_pass', 'passa_voice'].includes(event)) {
       const next = wordsMessage(s, event, payload);
+      if (next !== s) this.commit(next);
+      return;
+    }
+
+    if (isHalkGame(s.gameId) && HALK_EVENTS.includes(event)) {
+      const next = halkMessage(s, event, payload);
       if (next !== s) this.commit(next);
       return;
     }
@@ -376,7 +386,7 @@ export class HostController {
           this.commit({ ...s, players: s.players.filter(p => p.playerId !== id) });
         } else {
           const next = { ...s, players: s.players.map(p => p.playerId === id ? { ...p, online: false } : p) };
-          this.commit(isFamilyGame(s.gameId) ? familyPresenceChanged(next) : isWordGame(s.gameId) ? wordsPresenceChanged(next) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
+          this.commit(isHalkGame(s.gameId) ? halkPresenceChanged(next) : isFamilyGame(s.gameId) ? familyPresenceChanged(next) : isWordGame(s.gameId) ? wordsPresenceChanged(next) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
           this.checkAllAnswered();
         }
         break;
@@ -396,6 +406,14 @@ export class HostController {
   }
 
   /** Lobby-only team setup for Çiz ve Tahmin Et team mode. */
+  /** Lobby-only team setup for Halk Ne Diyor? */
+  setHalkTeams(teams: Record<string, number> | undefined) {
+    const s = this.state;
+    if (s.phase !== 'lobby' || s.gameId !== 'halk') return;
+    const halk = { ...(s.settings.halk ?? defaultHalkSettings), teams };
+    this.commit({ ...s, settings: { ...s.settings, halk } });
+  }
+
   setDrawTeams(teams: Record<string, number> | undefined) {
     const s = this.state;
     if (s.phase !== 'lobby' || s.gameId !== 'draw') return;
@@ -407,7 +425,7 @@ export class HostController {
     const s = this.state;
     this.conn?.send('player_removed', { playerId: id });
     const next = { ...s, players: s.players.filter(p => p.playerId !== id) };
-    this.commit(isFamilyGame(s.gameId) ? familyPresenceChanged(next) : isWordGame(s.gameId) ? wordsPlayerRemoved(next, id) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
+    this.commit(isHalkGame(s.gameId) ? halkPresenceChanged(next) : isFamilyGame(s.gameId) ? familyPresenceChanged(next) : isWordGame(s.gameId) ? wordsPlayerRemoved(next, id) : isPartyGame(s.gameId) ? partyPresenceChanged(next) : next);
     this.checkAllAnswered();
   }
 
@@ -425,6 +443,12 @@ export class HostController {
           if (!this.disposed && this.state.phase === 'lobby') this.start();
         }).catch(() => { this.pendingStart = false; });
       }
+      return;
+    }
+    if (isHalkGame(s.gameId)) {
+      if (halkStartProblem(s.players, s.settings)) return;
+      const next = startHalk(s);
+      if (next !== s) this.commit(next);
       return;
     }
     if (isFamilyGame(s.gameId)) {
@@ -555,7 +579,7 @@ export class HostController {
   next() {
     if (!this.dataReady()) return;
     const s = this.state;
-    if (isPartyGame(s.gameId) || isWordGame(s.gameId) || isFamilyGame(s.gameId)) {
+    if (isPartyGame(s.gameId) || isWordGame(s.gameId) || isFamilyGame(s.gameId) || isHalkGame(s.gameId)) {
       this.partyAction('next');
       return;
     }
@@ -582,7 +606,7 @@ export class HostController {
     if (s.phase !== 'final') return;
     this.commit({
       ...s, phase: 'lobby', players: s.players.map(resetPlayer),
-      party: null, partySecret: null, words: null, wordsSecret: null, family: null, familySecret: null,
+      party: null, partySecret: null, words: null, wordsSecret: null, family: null, familySecret: null, halk: null, halkSecret: null,
       deck: [], answers: {}, answered: {}, participants: [],
       question: null, reveal: null, index: 0, total: 0, roundId: '',
       startedAt: 0, endsAt: 0, duration: 0, previousRanks: {},

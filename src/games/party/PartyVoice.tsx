@@ -10,6 +10,7 @@ import { usePassaVoice } from '../words/usePassaVoice';
 export function usePartyVoiceGuess(c: PlayerController, s: { code: string; gameNumber: number; roundId: string }, options: {
   active: boolean;
   onHeard: (text: string) => void;
+  event?: string;
 }) {
   const id = c.session.player.playerId;
   const [heard, setHeard] = useState('');
@@ -32,7 +33,7 @@ export function usePartyVoiceGuess(c: PlayerController, s: { code: string; gameN
     queued.current = null;
     if (!transcripts || !state.current.active) return;
     lastSentAt.current = Date.now();
-    controller.current.sendGame('party_voice', { transcripts });
+    controller.current.sendGame(options.event ?? 'party_voice', { transcripts });
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);

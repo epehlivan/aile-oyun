@@ -8,7 +8,7 @@ import { formatScore, joinUrl } from '../lib/utils';
 import { sound } from '../lib/sound';
 import { getGame } from '../games/registry';
 import { categories, categoryInfo, difficultyLabel, levels, sortedPlayers } from '../games/quiz/engine';
-import type { GameState, Settings } from '../games/types';
+import type { GameState, HostState, Settings } from '../games/types';
 import { GameDataStatus, LobbyPoolStatus, useGameDataReady } from '../components/PoolStatus';
 import { isPartyGame, partySettings } from '../games/party/common';
 import { HostParty } from '../games/party/HostParty';
@@ -22,6 +22,10 @@ import { HostFamily } from '../games/family/HostFamily';
 import { FamilyLobbySettings, familyLobbyPill } from '../games/family/Settings';
 import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
 import { isTeamDraw } from '../games/party/teams';
+import { isHalkGame } from '../games/halk/types';
+import { HostHalk } from '../games/halk/HostHalk';
+import { HalkLobbySettings, halkLobbyPill } from '../games/halk/Settings';
+import { HalkPodium, HalkFinalRest, halkFinalTitle } from '../games/halk/Podium';
 import { TeamFinalRest, TeamPodium, teamFinalTitle } from '../games/party/TeamViews';
 import {
   Avatar, Awards, Confetti, ConnectionBadge, CopyButton, FullscreenButton,
@@ -56,7 +60,8 @@ function HostContent({ controller: c, onExit, onConflict }: {
   const inGame = ['prepare', 'question', 'reveal', 'scoreboard', 'party'].includes(s.phase);
   const words = isWordGame(s.gameId);
   const family = isFamilyGame(s.gameId);
-  const party = isPartyGame(s.gameId) || words || family;
+  const halk = isHalkGame(s.gameId);
+  const party = isPartyGame(s.gameId) || words || family || halk;
 
   useEffect(() => {
     if (c.conflict) onConflict(s.gameId);
@@ -92,6 +97,7 @@ function HostContent({ controller: c, onExit, onConflict }: {
       {s.phase === 'lobby' && <HostLobby c={c} s={s} />}
       {words && s.phase === 'party' && <HostWords c={c} s={s} />}
       {family && s.phase === 'party' && <HostFamily c={c} s={s} />}
+      {halk && s.phase === 'party' && <HostHalk c={c} s={s as HostState} />}
       {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <HostParty c={c} s={s} />}
       {!party && s.phase === 'prepare' && <HostPrepare s={s} />}
       {!party && (s.phase === 'question' || s.phase === 'reveal') && <HostQuestion c={c} s={s} />}
@@ -112,13 +118,13 @@ function HostContent({ controller: c, onExit, onConflict }: {
         <Confetti />
         <div className="screen-heading">
           <span className="kicker">🎉 İŞTE KARŞINIZDA ŞAMPİYONLAR</span>
-          <h1>{isTeamDraw(s) ? teamFinalTitle(s) : finalTitle(s)}</h1>
+          <h1>{isHalkGame(s.gameId) && s.halk ? halkFinalTitle(s) : isTeamDraw(s) ? teamFinalTitle(s) : finalTitle(s)}</h1>
         </div>
-        {isTeamDraw(s) ? <><TeamPodium s={s} /><TeamFinalRest s={s} /></> : <>
+        {isHalkGame(s.gameId) && s.halk ? <><HalkPodium s={s} /><HalkFinalRest s={s} /></> : isTeamDraw(s) ? <><TeamPodium s={s} /><TeamFinalRest s={s} /></> : <>
         <Podium state={s} />
         <Awards state={s} />
         </>}
-        {s.players.length > 3 && <details className="all-results">
+        {!(isHalkGame(s.gameId) && s.halk) && s.players.length > 3 && <details className="all-results">
           <summary>Tüm oyuncuların sıralaması ({s.players.length})</summary>
           <Leaderboard state={s} />
         </details>}
@@ -181,7 +187,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <span className="kicker">{game.emoji} {game.title.toLocaleUpperCase('tr-TR')}</span>
         <h1>Ekip toplanıyor <span className="wave">👋</span></h1>
       </div>
-      <span className="pill"><Clock3 size={16} /> {isFamilyGame(s.gameId) ? familyLobbyPill(s) : s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'
+      <span className="pill"><Clock3 size={16} /> {isHalkGame(s.gameId) ? halkLobbyPill(s) : isFamilyGame(s.gameId) ? familyLobbyPill(s) : s.gameId === 'draw' ? 'Çizim süresi ' + partySettings(s.settings).drawTime + ' saniye'
           : s.gameId === 'emoji' ? 'Her bulmaca ' + partySettings(s.settings).emojiTime + ' saniye'
           : s.gameId === 'agent' ? 'Aranızdaki ajanı bulun'
           : s.gameId === 'lingo' ? 'Her kelime ' + wordSettings(s.settings).lingoTime + ' saniye'
@@ -233,7 +239,7 @@ function HostLobby({ c, s }: { c: HostController; s: GameState }) {
         <div className="panel-heading"><h2><Settings2 size={22} /> Oyun ayarları</h2></div>
         <LobbyPoolStatus key={s.gameId} gameId={s.gameId} />
         <GameDataStatus gameId={s.gameId} />
-        {isFamilyGame(s.gameId) ? <FamilyLobbySettings c={c} s={s} /> : isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
+        {isHalkGame(s.gameId) ? <HalkLobbySettings c={c} s={s} /> : isFamilyGame(s.gameId) ? <FamilyLobbySettings c={c} s={s} /> : isWordGame(s.gameId) ? <WordLobbySettings c={c} s={s} /> : isPartyGame(s.gameId) ? <PartyLobbySettings c={c} s={s} /> : <>
         <div className="setting-group">
           <h3>Kategori</h3>
           <div className="category-options">

@@ -3,6 +3,7 @@ import type { DrawWord, EmojiPuzzle, SpyWord } from '../games/party/content';
 import type { LingoWord } from '../games/words/lingoWords';
 import type { PassaClue } from '../games/words/passaparolaClues';
 import type { CityDictionaryEntry } from '../games/family/cityScoring';
+import type { HalkQuestion } from '../games/halk/types';
 
 export interface GameData {
   quiz: Question[];
@@ -12,6 +13,7 @@ export interface GameData {
   lingo: LingoWord[];
   passaparola: PassaClue[];
   isimsehir: CityDictionaryEntry[];
+  halk: HalkQuestion[];
 }
 export type DataGameId = keyof GameData;
 
@@ -28,7 +30,7 @@ function changed() {
 }
 
 export function isDataGame(gameId: string): gameId is DataGameId {
-  return ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola', 'isimsehir'].includes(gameId);
+  return ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola', 'isimsehir', 'halk'].includes(gameId);
 }
 
 export function bindGameData<K extends DataGameId>(gameId: K, target: GameData[K]): void {

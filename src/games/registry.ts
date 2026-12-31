@@ -196,6 +196,28 @@ export const games: GameDefinition[] = [
     players: '1–16 oyuncu',
     duration: '3 zorluk seviyesi',
   },
+  {
+    id: 'halk',
+    howToPlay: {
+      summary: 'Takımlar “100 kişiye sorduk” sorularının en popüler cevaplarını bulmak için yarışır!',
+      steps: [
+        'Lobide 2–4 takım seçin. Oyuncular takımlara otomatik dağıtılır; Takımları Karıştır ile yeniden dağıtabilir, bir oyuncuya dokunup başka takıma taşıyabilirsiniz.',
+        'Her turda büyük ekranda “100 kişiye sorduk: …” sorusu ve 5 kapalı cevap görünür. Her takımdan bir oyuncu telefonundaki büyük buzzera basar; ilk basan cevap verir.',
+        'İlk basan en popüler cevabı bulursa söz takımına geçer. Bulamazsa ya da daha alt sırada bir cevap verirse rakip buzzer oyuncusu cevap verir; daha üst sıradaki cevabı bulan takım kontrolü alır.',
+        'Kontrolü alan takımın oyuncuları sırayla telefonlarından yazar ya da 🎙️ Sesli Cevap ile söyler. Doğru cevap büyük ekranda açılır, yanlış cevap ❌ hata olur. 3 hatada sıra rakibe geçer.',
+        '3 hatadan sonra diğer takım tek bir çalma denemesi yapar: takım konuşur, bir oyuncu cevabı gönderir. Bilirse turun puanlarını çalar, bilemezse puanlar kontrol takımında kalır. Tur sonunda kalan cevaplar açılır.',
+      ],
+      tip: 'Tur puanı açılan cevapların toplamıdır. Çarpan açıksa sondan bir önceki tur ×2, son tur ×3 puan değerindedir. Ses tanıma ya da eş anlamlı bir kelime kaçarsa ev sahibi büyük ekranda kapalı cevaba dokunarak açabilir, yanlış sayılan bir hatayı “Son hatayı geri al” ile silebilir. Soruların cevapları ve puanları gerçek bir anket değildir; eğlence için hazırlanmış tahminlerdir.',
+    },
+    title: 'Halk Ne Diyor?',
+    description: '100 kişiye sorduk! Takımını kur, buzzera ilk bas ve en popüler cevapları bul.',
+    emoji: '🔔',
+    decorations: ['📊', '👨‍👩‍👧‍👦'],
+    theme: 'orange',
+    available: true,
+    players: '2–16 oyuncu · takımlar',
+    duration: POOL_TOTALS.halk + ' anket sorusu',
+  },
 ];
 
 export function getGame(id: string): GameDefinition {

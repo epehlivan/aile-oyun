@@ -15,6 +15,10 @@ import { isFamilyGame } from '../games/family/types';
 import { PlayerFamily } from '../games/family/PlayerFamily';
 import { FamilyPlayerSettings } from '../games/family/Settings';
 import { HowToPlayButton, HowToPlayCard } from '../components/HowToPlay';
+import { isHalkGame } from '../games/halk/types';
+import { PlayerHalk } from '../games/halk/PlayerHalk';
+import { HalkPlayerSettings } from '../games/halk/Settings';
+import { HalkPodium, halkTeamOfPublic } from '../games/halk/Podium';
 import { isTeamDraw, teamOf, teamDef, rankedTeams } from '../games/party/teams';
 import { TeamPodium } from '../games/party/TeamViews';
 import { eliminationPlayers } from '../games/words/ranking';
@@ -133,7 +137,7 @@ function PlayerContent({ c, onLeave, onRetry }: {
         <h1>Hazırsın!</h1>
         <p className="player-lead">Ev sahibi oyunu başlatınca başlayacak…</p>
         <div className="player-lobby-info glass">
-          {isFamilyGame(s.gameId) ? <FamilyPlayerSettings s={s} /> : isWordGame(s.gameId) ? <WordPlayerSettings s={s} /> : isPartyGame(s.gameId) ? <PartyPlayerSettings s={s} playerId={id} /> : <>
+          {isHalkGame(s.gameId) ? <HalkPlayerSettings s={s} /> : isFamilyGame(s.gameId) ? <FamilyPlayerSettings s={s} /> : isWordGame(s.gameId) ? <WordPlayerSettings s={s} /> : isPartyGame(s.gameId) ? <PartyPlayerSettings s={s} playerId={id} /> : <>
           <div><span>Kategori</span><strong>{categoryInfo(s.settings.category).emoji} {categoryInfo(s.settings.category).label}</strong></div>
           <div><span>Zorluk</span><strong>{levels.find(l => l.id === s.settings.level)?.label}</strong></div>
           <div><span>Soru sayısı</span><strong>{s.settings.count} soru</strong></div>
@@ -150,6 +154,7 @@ function PlayerContent({ c, onLeave, onRetry }: {
 
       {isWordGame(s.gameId) && s.phase === 'party' && <PlayerWords c={c} s={s} />}
       {isFamilyGame(s.gameId) && s.phase === 'party' && <PlayerFamily c={c} s={s} />}
+      {isHalkGame(s.gameId) && s.phase === 'party' && <PlayerHalk c={c} s={s} />}
       {isPartyGame(s.gameId) && (s.phase === 'party' || s.phase === 'scoreboard') && <PlayerParty c={c} s={s} />}
       {((!isPartyGame(s.gameId) && (!isWordGame(s.gameId) || s.phase === 'final')) || (isPartyGame(s.gameId) && s.phase === 'final')) && <>
       {s.phase === 'prepare' && q && <section className="player-center animate-in" key={s.roundId}>
@@ -221,6 +226,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
       {s.phase === 'final' && <section className="player-final animate-in">
         <Confetti />
         <span className="kicker">🎉 YARIŞMA TAMAMLANDI</span>
+        {isHalkGame(s.gameId) && s.halk && <HalkPlayerFinal s={s} id={id} />}
+        {!(isHalkGame(s.gameId) && s.halk) && <>
         {!isTeamDraw(s) && <h1>{rank === 1 ? 'Şampiyon sensin!' : rank <= 3 ? 'Podyumdasın!' : 'Harika oynadın!'}</h1>}
         {!isTeamDraw(s) && <p className="player-lead">{rank}. sıradasın · <strong>{formatScore(me.score)} puan</strong></p>}
         {isTeamDraw(s) && <TeamPlayerFinal s={s} id={id} />}
@@ -231,6 +238,7 @@ function PlayerContent({ c, onLeave, onRetry }: {
         {!isTeamDraw(s) && <button className="btn btn-ghost full" onClick={() => setShowBoard(v => !v)}>
           {showBoard ? <><X size={17} /> Podyumu göster</> : <><Trophy size={17} /> Tüm sıralamayı göster</>}
         </button>}
+        </>}
         <p className="waiting-next">Yeni oyun başlarsa aynı odada devam edeceksin. 💜</p>
       </section>}
       </>}
@@ -239,7 +247,8 @@ function PlayerContent({ c, onLeave, onRetry }: {
     {!(s.phase === 'question' && selected === undefined && participating) &&
       !(isPartyGame(s.gameId) && s.phase === 'party' && s.party?.stage !== 'result') &&
       !(isWordGame(s.gameId) && s.phase === 'party') &&
-      !(isFamilyGame(s.gameId) && s.phase === 'party' && !['result', 'reveal', 'scoreboard'].includes(s.family?.stage ?? '')) && <footer className="reaction-bar">
+      !(isFamilyGame(s.gameId) && s.phase === 'party' && !['result', 'reveal', 'scoreboard'].includes(s.family?.stage ?? '')) &&
+      !(isHalkGame(s.gameId) && s.phase === 'party' && s.halk?.stage !== 'roundEnd') && <footer className="reaction-bar">
       <span>Tepki gönder</span>
       <div>{REACTIONS.map(e => <button key={e} onClick={() => react(e)} aria-label={'Tepki gönder ' + e}>{e}</button>)}</div>
     </footer>}
@@ -261,6 +270,17 @@ function PlayerCountdown({ c }: { c: PlayerController }) {
   const remaining = useRemaining(c.state!, c.offset);
   const sec = Math.max(1, Math.ceil(remaining / 1000));
   return <div className="countdown mobile" key={sec}>{sec}</div>;
+}
+
+function HalkPlayerFinal({ s, id }: { s: GameState; id: string }) {
+  const h = s.halk!;
+  const myTeam = halkTeamOfPublic(h.teams, id);
+  const ranked = [...h.teamScores.map((score, team) => ({ team, score }))].sort((a, b) => b.score - a.score);
+  const won = myTeam !== null && !!ranked[0] && h.teamScores[myTeam] === ranked[0].score;
+  return <div className="team-player-final">
+    <h1>{won ? 'Şampiyon takımdasın! 🏆' : 'Harika oynadınız!'}</h1>
+    <HalkPodium s={s} compact />
+  </div>;
 }
 
 function TeamPlayerFinal({ s, id }: { s: GameState; id: string }) {

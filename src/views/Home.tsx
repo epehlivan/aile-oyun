@@ -52,7 +52,7 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
         </div>
         <div className="game-grid">
           {games.map((g, i) => <button key={g.id}
-            className={'game-card theme-' + g.theme + (g.available ? ' available' : ' unavailable')}
+            className={'game-card theme-' + g.theme + (g.id === 'halk' ? ' theme-halk' : '') + (g.available ? ' available' : ' unavailable')}
             style={{ animationDelay: (i * 80) + 'ms' }}
             onClick={() => {
               sound.play('click');
@@ -73,6 +73,14 @@ export function Home({ onCreate, onJoin }: { onCreate: (game: GameDefinition) =>
                       ? <span className="game-mem-art" aria-hidden="true">
                           {[['🐱', '#ef4444'], ['🍎', '#3b82f6'], ['🚗', '#22c55e'], ['⭐', '#a855f7'], ['?', ''], ['🎈', '#f97316']].map(([e, col], j) =>
                             <span key={j} className={col ? '' : 'q'} style={{ '--c': col } as React.CSSProperties}>{e}</span>)}
+                        </span>
+                      : g.id === 'halk'
+                      ? <span className="game-halk-art" aria-hidden="true">
+                          <i className="open"><b>1</b><em>ÇAY</em><u>38</u></i>
+                          <i className="open"><b>2</b><em>KAHVE</em><u>24</u></i>
+                          <i><b>3</b><em>?</em><u></u></i>
+                          <i><b>4</b><em>?</em><u></u></i>
+                          <span className="bell">🔔</span>
                         </span>
                       : <span className="game-emoji">{g.emoji}</span>}
               {g.decorations.map((d, j) => <span key={j} className={'game-deco deco-' + j}>{d}</span>)}

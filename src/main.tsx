@@ -10,3 +10,4 @@ import './upgrades.css';
 import './games/words/lingo-tv.css';
 import './pools.css';
 import './games/family/family.css';
+import './games/halk/halk.css';
