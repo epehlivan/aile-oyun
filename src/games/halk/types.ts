@@ -1,10 +1,7 @@
 export interface HalkSettings {
-  /** Tur sayısı. */
   rounds: 3 | 5 | 7;
   teamCount: 2 | 3 | 4;
-  /** Ev sahibinin elle yaptığı takım atamaları (oyuncu -> takım sırası). */
   teams?: Record<string, number>;
-  /** Açıkken sondan bir önceki tur ×2, son tur ×3 puan değerindedir. */
   multiplier: boolean;
 }
 
@@ -26,26 +23,27 @@ export interface HalkQuestion {
   answers: HalkAnswer[];
 }
 
-export type HalkStage = 'faceoff' | 'answer' | 'play' | 'steal' | 'roundEnd';
+export type HalkStage = 'play' | 'roundEnd';
 
-/** Tahtadaki bir cevap. Açılmadan önce metin ve puan yalnızca ev sahibinde durur. */
 export interface HalkTile {
   revealed: boolean;
   text: string | null;
   points: number | null;
+  /** Bu cevabı bulan takım. Tur sonunda kendiliğinden açılanlarda null. */
+  team?: number | null;
 }
 
-export interface HalkFaceoffResult {
+export interface HalkTurn {
   playerId: string;
   team: number;
+  status: 'pending' | 'correct' | 'wrong' | 'skip';
   text: string;
-  /** Bulunan cevabın sırası (0 = en popüler), bulamadıysa null. */
-  index: number | null;
+  points: number;
 }
 
 export interface HalkEvent {
   id: string;
-  kind: 'buzz' | 'correct' | 'wrong' | 'strike' | 'stealOk' | 'stealFail' | 'control' | 'info';
+  kind: 'correct' | 'wrong' | 'info';
   text: string;
   team: number | null;
 }
@@ -59,24 +57,12 @@ export interface HalkPublic {
   tiles: HalkTile[];
   teams: string[][];
   teamScores: number[];
-  /** Bu turda karşı karşıya gelen iki takım. */
-  duel: number[];
-  /** Her düello takımının buzzer oyuncusu. */
-  faceoff: Record<string, string>;
-  buzzedBy: string | null;
-  buzzedTeam: number | null;
-  /** Buzzerda verilen cevaplar, sırayla. */
-  faceoffResults: HalkFaceoffResult[];
-  controlTeam: number | null;
-  /** Şu an cevap vermesi gereken oyuncu. */
+  roundScores: number[];
+  turns: HalkTurn[];
+  turnIndex: number;
+  turnKey: string;
   turnId: string | null;
-  strikes: number;
-  pot: number;
-  roundWinner: number | null;
-  roundPoints: number;
-  stolen: boolean;
   event: HalkEvent | null;
-  /** Oyuncu -> son geri bildirim (yanlış cevap vb.). */
   feedback: Record<string, { id: string; text: string; ok: boolean }>;
   canUndo: boolean;
 }
@@ -84,7 +70,8 @@ export interface HalkPublic {
 export interface HalkSecret {
   question: HalkQuestion;
   used: string[];
-  facePtr: number[];
-  playPtr: number[];
-  undo: { pub: HalkPublic; secret: Omit<HalkSecret, 'undo'> } | null;
+  /** Takım -> sıradaki oyuncu. Soru değişse de kaldığı yerden devam eder. */
+  nextPlayers: Record<string, string>;
+  undo: HalkPublic | null;
+  undoNext: Record<string, string> | null;
 }

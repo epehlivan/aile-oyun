@@ -60,14 +60,6 @@ export function halkStartProblem(players: Player[], settings: Settings): string 
   return 'Her takımda en az 1 oyuncu olmalı. Takım sayısını azaltın ya da oyuncuları takımlara dağıtın.';
 }
 
-/** Which two teams meet in a round. */
-export function duelForRound(teamCount: number, round: number): number[] {
-  if (teamCount <= 2) return [0, 1];
-  const pairs: number[][] = [];
-  for (let a = 0; a < teamCount; a++) for (let b = a + 1; b < teamCount; b++) pairs.push([a, b]);
-  return pairs[(round - 1) % pairs.length];
-}
-
 export function roundMultiplier(round: number, total: number, enabled: boolean): number {
   if (!enabled) return 1;
   if (round === total) return 3;
