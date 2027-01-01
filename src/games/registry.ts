@@ -111,10 +111,10 @@ export const games: GameDefinition[] = [
   {
     id: 'lingo',
     howToPlay: {
-      "summary": "Sırayla yarışın; ilk harfi verilen beş harfli kelimeyi bulun!",
+      "summary": "Sırayla yarışın; ilk harfi verilen 4–7 harfli kelimeyi bulun!",
       "steps": [
-        "Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
-        "Sıra sana gelince telefonunda 🎙️ Sesli Söyle düğmesine bas ve beş harfli kelimeyi söyle: örn. \"kalem\". Kelime duyulunca tahtaya yazılır ve hemen gönderilir. Ses biraz farklı anlaşılırsa oyun duyduğunu en yakın kelimeye çevirebilir. Mikrofon yoksa klavyeyle yazabilirsin.",
+        "Kelimeler ilk etaplarda 4 harfli başlar, sonraki etaplarda 5, 6 ve 7 harfe uzar (7 etapta: 4·4·5·5·6·6·7). Her etapta elenmemiş oyuncular sırayla büyük ekrandaki ortak tahtada yarışır. Her oyuncunun ilk harfi açık, kendine ait yeni bir kelimesi, 5 tahmin hakkı ve süre sınırı vardır.",
+        "Sıra sana gelince telefonunda 🎙️ Sesli Söyle düğmesine bas ve kelimeyi söyle: örn. \"kalem\". Kelime duyulunca tahtaya yazılır ve hemen gönderilir. Ses biraz farklı anlaşılırsa oyun duyduğunu en yakın kelimeye çevirebilir. Mikrofon yoksa klavyeyle yazabilirsin.",
         "Söylediğin harfler herkesin gördüğü büyük tahtaya yazılır ve oyun tahminini değerlendirir. Yeşil: doğru yerde, sarı: kelimede var ama başka yerde, gri: kelimede yok. Renkli harf tablosu tüm harflerin durumunu gösterir.",
         "Çalma Hakkı: Sıradaki oyuncu 5 hakkını kullanır veya süresi biterse kelime hemen açılmaz. Diğer oyuncuların (elenenler hariç) 10 saniye içinde basarak cevaplama hakkı vardır; her oyuncu her kelimede bir kez deneyebilir. İlk basan 10 saniyede sesle veya klavyeyle cevaplar. Doğru cevap 500 puan kazandırır ve bu puan Eleme Modu dahil toplam puana eklenir. Yanlışta çalma düğmesi kalan oyuncular için yeniden açılır. Biri bilince, herkes deneyince ya da kimse basmayınca kelime açılır. Tek kişilik oyunda çalma yoktur.",
         "Herkes oynayınca Etap Özeti gösterilir. Eleme Modu'nda toplam puanı en düşük olan elenir ve izleyici olarak emoji gönderebilir; son kalan kazanır.",
@@ -123,7 +123,7 @@ export const games: GameDefinition[] = [
       "tip": "Az denemeyle ve hızlı bulursan daha çok puan alırsın. Sürekli dinle açıkken mikrofon tahminlerin arasında açık kalır; duyulan bir kelime kullanılamazsa ne duyulduğu yazılır, tekrar söyleyebilirsin."
     },
     title: 'Kelime Avı',
-    description: 'İlk harf bizden, gerisi senden! Beş harfli kelimeyi renklerin ipuçlarıyla bul.',
+    description: 'İlk harf bizden, gerisi senden! 4–7 harfli kelimeleri renklerin ipuçlarıyla bul.',
     emoji: '🟩',
     decorations: ['🔤', '✨', '🏆'],
     theme: 'emerald',

@@ -6,6 +6,7 @@ import type { GameState } from '../types';
 import { lingoModeFor, wordSettings } from './engine';
 import { passaSets } from './passaparolaClues';
 import type { WordSettings } from './types';
+import { lingoStageLengthsText } from './lingoWords';
 
 export const lingoLevels: { value: WordSettings['lingoLevel']; label: string; emoji: string }[] = [
   { value: 'aile', label: 'Aile Karışık', emoji: '👨‍👩‍👧‍👦' },
@@ -56,6 +57,10 @@ export function WordLobbySettings({ c, s }: { c: HostController; s: GameState })
           <Choices title="Tur Sayısı" value={cfg.lingoCount} onChange={lingoCount => set({ lingoCount })}
             options={([3, 5, 7] as const).map(n => ({ value: n, label: n + ' etap' }))} />
         </>}
+      <p className="setting-note lg-length-preview" data-testid="lingo-length-preview">
+        Etaplar: {lingoStageLengthsText(mode === 'elimination' && online >= 2 ? online - 1 : cfg.lingoCount)} harf
+        <small> · Kelimeler etaptan etaba 4 harften 7 harfe doğru uzar; aynı etapta herkes aynı uzunlukta kelime alır.</small>
+      </p>
       <Choices title="Süre" value={cfg.lingoTime} onChange={lingoTime => set({ lingoTime })}
         options={([60, 90, 120] as const).map(n => ({ value: n, label: n + ' sn' }))} />
       <Choices title="Zorluk" columns={1} value={cfg.lingoLevel} onChange={lingoLevel => set({ lingoLevel })}

@@ -9,7 +9,8 @@ import { WordBar, WordTimer } from './HostWords';
 import { LingoAlphabet, LingoBoard, LingoReactions, lingoLetters } from './LingoBoard';
 import { isDictionaryWord, resolveSpokenLingoWord } from './lingoVoiceParser';
 import { useLingoVoice } from './useLingoVoice';
-import { TURKISH_ALPHABET, lingoWords, turkishUpper } from './lingoWords';
+import { TURKISH_ALPHABET, lingoPoolFor, turkishUpper } from './lingoWords';
+import { loadLingoDictionaries } from './lingoDictionary';
 import { LINGO_STEAL_POINTS, type LingoStealAttempt } from './types';
 
 const keyboard = [Array.from('ERTYUIOPĞÜ'), Array.from('ASDFGHJKLŞİ'), Array.from('ZCVBNMÖÇ')];
@@ -20,8 +21,9 @@ function playerName(s: GameState, id: string | null | undefined): string {
 
 function isValid(s: GameState, word: string): boolean {
   const chars = Array.from(word);
-  return chars.length === 5 && chars.every(c => TURKISH_ALPHABET.includes(c)) && chars[0] === s.words!.first &&
-    (isDictionaryWord(word) || lingoWords.some(w => w.word === word));
+  const length = s.words!.wordLength ?? 5;
+  return chars.length === length && chars.every(c => TURKISH_ALPHABET.includes(c)) && chars[0] === s.words!.first &&
+    (isDictionaryWord(word, length) || lingoPoolFor(length).some(w => w.word === word));
 }
 
 export function stealAttemptText(s: GameState, a: LingoStealAttempt): string {
@@ -52,7 +54,7 @@ export function HostStealBanner({ s }: { s: GameState }) {
       <h1>{answering ? '🔔 ' + (answerer?.avatar ?? '') + ' ' + (answerer?.name ?? 'Oyuncu') + ' cevaplıyor!' : '🚨 Çalma hakkı! İlk basan cevaplar'}</h1>
     </div>
     <div className="lt-spotlight-time">
-      <div><strong>{w.first}</strong><span>harfiyle başlayan<br />5 harfli kelime</span></div>
+      <div><strong>{w.first}</strong><span>harfiyle başlayan<br />{(w.wordLength ?? 5) + ' harfli kelime'}</span></div>
       <WordTimer s={s} />
     </div>
     <div className="lt-spotlight-bar"><WordBar s={s} /></div>
@@ -192,6 +194,8 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
   const w = s.words!;
   const steal = w.steal!;
   const first = w.first;
+  const wordLength = w.wordLength ?? 5;
+  useEffect(() => { void loadLingoDictionaries(); }, []);
   const [draft, setDraft] = useState('');
   const draftRef = useRef('');
   const [error, setError] = useState('');
@@ -226,8 +230,9 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
     clearInterim();
     const word = turkishUpper(raw.trim());
     const chars = Array.from(word);
-    if (chars.length !== 5) {
-      setError('5 harfi tamamla. Çalma hakkın devam ediyor.');
+    const need = sw.wordLength ?? 5;
+    if (chars.length !== need) {
+      setError(need + ' harfi tamamla. Çalma hakkın devam ediyor.');
       return;
     }
     if (chars[0] !== sw.first) {
@@ -253,7 +258,7 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
   const onSpeech = (text: string, alternatives: string[], final: boolean) => {
     if (isWaiting()) return;
     const st = latest.current.s;
-    const resolved = [text, ...alternatives].filter(Boolean).map(t => resolveSpokenLingoWord(t, first));
+    const resolved = [text, ...alternatives].filter(Boolean).map(t => resolveSpokenLingoWord(t, first, latest.current.s.words?.wordLength ?? 5));
     if (!resolved.length || resolved.every(r => r.kind === 'empty')) return;
     if (resolved[0].kind === 'clear') {
       clearInterim();
@@ -304,7 +309,7 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
   };
   const addLetter = (letter: string) => {
     const current = draftRef.current || first;
-    if (Array.from(current).length < 5) {
+    if (Array.from(current).length < wordLength) {
       sound.play('click');
       manual(current + letter);
     }
@@ -362,7 +367,7 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
     const value = Array.from(turkishUpper(raw)).filter(ch => TURKISH_ALPHABET.includes(ch)).join('');
     if (!value) { manual(''); return; }
     const suffix = value.startsWith(first) ? Array.from(value).slice(1).join('') : value;
-    manual(suffix ? first + Array.from(suffix).slice(0, 4).join('') : '');
+    manual(suffix ? first + Array.from(suffix).slice(0, wordLength - 1).join('') : '');
   };
 
   const pass = () => {
@@ -394,7 +399,7 @@ function StealAnswer({ c, s }: { c: PlayerController; s: GameState }) {
       <input className="input lg-input" value={draft || first} onChange={e => onInput(e.target.value)}
         aria-label="Çalma cevabı" lang="tr" autoComplete="off" autoCorrect="off"
         autoCapitalize="characters" spellCheck={false} enterKeyHint="send" disabled={waiting} />
-      <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(draft).length !== 5}>
+      <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(draft).length !== wordLength}>
         <Send size={17} /> Gönder
       </button>
     </form>

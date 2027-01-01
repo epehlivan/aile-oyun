@@ -89,3 +89,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ls-banner, .ls-buzzer, .ls-attempt, .lt-row.ls-stolen-row .lt-tile { animation: none; }
 }
+
+/* Variable word length (4–7 letters). */
+@media (min-width: 901px) {
+  .ls-host-stealing .lt-board-tv { width: calc(var(--tile) * var(--cols, 5) + 32px); }
+  .lt-host .lt-board-tv.ls-extra { width: calc(var(--tile) * var(--cols, 5) + 32px); }
+}
+.ls-phone .lt-board-phone.lt-cols-7 { width: min(100%, 366px); }
+.ls-answering .lt-board-phone.lt-cols-6, .ls-answering .lt-board-phone.lt-cols-7 { width: min(100%, 330px); }

@@ -1,5 +1,5 @@
 import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
-import { LINGO_DICTIONARY } from './lingoDictionary';
+import { getLingoDictionary, type LingoDictionary } from './lingoDictionary';
 
 const fillers = new Set([
   'kelime', 'kelimem', 'kelimesi', 'kelimeyi', 'tahminim', 'tahmin', 'tahminimiz', 'cevabım', 'cevap',
@@ -7,16 +7,6 @@ const fillers = new Set([
   'hmm', 'hm', 'şey', 'yani', 'işte', 'hadi', 'haydi', 'tamam', 'lütfen', 'diyorum', 'olsun',
   'bir', 'bu', 'şu', 'o', 've', 'de', 'da', 'mi', 'mı', 'mu', 'mü', 'ya', 'peki', 'evet',
 ]);
-
-const dictionary: string[] = LINGO_DICTIONARY.split(' ');
-const dictionarySet = new Set(dictionary);
-const byFirst = new Map<string, string[]>();
-for (const word of dictionary) {
-  const first = Array.from(word)[0];
-  const list = byFirst.get(first);
-  if (list) list.push(word);
-  else byFirst.set(first, [word]);
-}
 
 const suffixes = [
   'LER', 'LAR', 'LERİ', 'LARI', 'LERİN', 'LARIN',
@@ -28,8 +18,8 @@ const suffixes = [
   'DEKİ', 'DAKİ', 'LE', 'LA', 'YLE', 'YLA', 'CE', 'CA',
 ].sort((a, b) => b.length - a.length);
 
-export function isDictionaryWord(word: string): boolean {
-  return dictionarySet.has(word);
+export function isDictionaryWord(word: string, length = Array.from(word).length): boolean {
+  return getLingoDictionary(length).set.has(word);
 }
 
 /** Fold Turkish letters to plain Latin counterparts (missing diacritics, ı/i confusion). */
@@ -63,7 +53,7 @@ function distance(a: string, b: string, limit: number): number {
 
 export interface SpokenLingoWord {
   kind: 'empty' | 'clear' | 'word' | 'unknown';
-  /** Resolved five-letter guess (upper case), when kind === 'word'. */
+  /** Resolved word-length guess (upper case), when kind === 'word'. */
   word: string;
   /** True when the guess was corrected from a near-miss. */
   snapped: boolean;
@@ -94,14 +84,14 @@ function candidates(tokens: string[]): string[] {
 }
 
 /** Try to snap a heard candidate to a dictionary word starting with the given first letter. */
-function snap(candidate: string, first: string): string | null {
+function snap(candidate: string, first: string, length: number, dict: LingoDictionary): string | null {
   const chars = Array.from(candidate);
-  if (chars.length < 3 || chars.length > 9) return null;
-  const pool = byFirst.get(first) ?? [];
+  if (chars.length < Math.max(2, length - 2) || chars.length > length + 4) return null;
+  const pool = dict.byFirst.get(first) ?? [];
   if (!pool.length) return null;
 
   // Extra suffix ("kalemler", "kalemi", "galemi"): a known Turkish suffix after a real or near-real word.
-  if (chars.length > 5) {
+  if (chars.length > length) {
     const matching = suffixes.filter(sfx => candidate.endsWith(sfx));
     for (const suffix of matching) {
       // A shorter suffix that is only the tail of a longer matching suffix ("a" in "masada") is not real.
@@ -111,13 +101,13 @@ function snap(candidate: string, first: string): string | null {
       const stems = [stem];
       if (/[YSŞN]$/.test(stem)) stems.push(stem.slice(0, -1));
       for (let st of stems) {
-        if (Array.from(st).length !== 5) continue;
+        if (Array.from(st).length !== length) continue;
         // Consonant softening is undone: "kitabı" -> "kitab" -> "kitap".
-        if (!dictionarySet.has(st) && /^[AEIİOUÜ]/.test(suffix)) {
+        if (!dict.set.has(st) && /^[AEIİOUÜ]/.test(suffix)) {
           const hard = st.replace(/B$/, 'P').replace(/C$/, 'Ç').replace(/D$/, 'T').replace(/Ğ$/, 'K');
-          if (dictionarySet.has(hard)) st = hard;
+          if (dict.set.has(hard)) st = hard;
         }
-        if (st.startsWith(first) && dictionarySet.has(st)) return st;
+        if (st.startsWith(first) && dict.set.has(st)) return st;
         const foldedStem = fold(st);
         const foldedMatches = pool.filter(w => fold(w) === foldedStem);
         if (foldedMatches.length === 1) return foldedMatches[0];
@@ -137,8 +127,8 @@ function snap(candidate: string, first: string): string | null {
   if (foldedMatches.length === 1) return foldedMatches[0];
   if (foldedMatches.length > 1) return null;
 
-  // One-letter mishearing, only for five-letter candidates (a different length is usually another word).
-  if (chars.length !== 5) return null;
+  // One-letter mishearing, only for word-length candidates (a different length is usually another word).
+  if (chars.length !== length) return null;
   const near = pool.filter(w => distance(folded, fold(w), 1) <= 1);
   if (near.length === 1) return near[0];
   if (near.length > 1) {
@@ -151,10 +141,12 @@ function snap(candidate: string, first: string): string | null {
 }
 
 /**
- * Turn a spoken utterance into a five-letter Kelime Avı guess.
+ * Turn a spoken utterance into a word-length Kelime Avı guess.
  * Spelling is not used: the player simply says the word.
  */
-export function resolveSpokenLingoWord(transcript: string, first: string): SpokenLingoWord {
+export function resolveSpokenLingoWord(transcript: string, first: string, length = 5): SpokenLingoWord {
+  const dict = getLingoDictionary(length);
+  const len = (value: string) => Array.from(value).length;
   const tokens = tokenize(transcript);
   const heard = tokens.join(' ');
   if (!tokens.length) return { kind: 'empty', word: '', snapped: false, heard: '' };
@@ -169,28 +161,28 @@ export function resolveSpokenLingoWord(transcript: string, first: string): Spoke
 
   const list = candidates(input);
 
-  // 1. A five-letter candidate that starts with the given letter.
-  const exact = list.filter(c => Array.from(c).length === 5 && c.startsWith(first));
-  const known = exact.find(c => dictionarySet.has(c));
+  // 1. A word-length candidate that starts with the given letter.
+  const exact = list.filter(c => len(c) === length && c.startsWith(first));
+  const known = exact.find(c => dict.set.has(c));
   if (known) return { kind: 'word', word: known, snapped: false, heard };
   if (exact.length) {
     // Not in the dictionary: accept it as said, unless a diacritic fix gives a real word.
     for (const c of exact) {
-      const fixed = snap(c, first);
+      const fixed = snap(c, first, length, dict);
       if (fixed && fold(fixed) === fold(c)) return { kind: 'word', word: fixed, snapped: fixed !== c, heard };
     }
     return { kind: 'word', word: exact[exact.length - 1], snapped: false, heard };
   }
 
   // 2. Near misses: suffixes, missing diacritics, one-letter mishearings, split words.
-  const ordered = [...list].sort((a, b) => Math.abs(Array.from(a).length - 5) - Math.abs(Array.from(b).length - 5));
+  const ordered = [...list].sort((a, b) => Math.abs(len(a) - length) - Math.abs(len(b) - length));
   for (const c of ordered) {
-    const fixed = snap(c, first);
+    const fixed = snap(c, first, length, dict);
     if (fixed) return { kind: 'word', word: fixed, snapped: fixed !== c, heard };
   }
 
-  // 3. A clear five-letter word with the wrong first letter: report it (the game rejects it with a hint).
-  const five = list.find(c => Array.from(c).length === 5 && dictionarySet.has(c));
+  // 3. A clear word-length word with the wrong first letter: report it (the game rejects it with a hint).
+  const five = list.find(c => len(c) === length && dict.set.has(c));
   if (five) return { kind: 'word', word: five, snapped: false, heard };
 
   return { kind: 'unknown', word: '', snapped: false, heard };

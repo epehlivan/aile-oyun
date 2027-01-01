@@ -125,6 +125,8 @@ export interface WordPublic {
   total: number;
   answer: string | null;
   first: string;
+  /** Letters in the current Kelime Avı word (4–7); the same for every player of a stage. */
+  wordLength?: number;
   lingo: Record<string, LingoProgress>;
   pass: 1 | 2;
   letterIndex: number;
@@ -143,6 +145,8 @@ export interface WordSecret {
   answer: string;
   accepted: string[];
   passaRuns?: Record<string, { deck: string[]; answer: string; accepted: string[] }>;
+  /** Starting letters already used in this game, per word length. */
+  lingoLetters?: Record<number, string[]>;
 }
 
 export function isWordGame(id: string): boolean {

@@ -1,4 +1,5 @@
 import { shuffle } from './utils';
+import { resetLetterHistory } from '../games/words/lingoLetters';
 
 export const POOL_GAMES = ['quiz', 'draw', 'emoji', 'agent', 'lingo', 'passaparola', 'halk'] as const;
 const PREFIX = 'aile-oyun:used:';
@@ -61,11 +62,17 @@ export function markUsed(gameId: string, ids: string[]): void {
 
 export function resetUsed(gameId: string): void {
   write(gameId, []);
+  if (gameId === 'lingo') {
+    for (const extra of ['lingo4', 'lingo6', 'lingo7']) write(extra, []);
+    resetLetterHistory();
+  }
   notify();
 }
 
 export function resetAllUsed(): void {
   for (const gameId of POOL_GAMES) write(gameId, []);
+  for (const extra of ['lingo4', 'lingo6', 'lingo7']) write(extra, []);
+  resetLetterHistory();
   notify();
 }
 

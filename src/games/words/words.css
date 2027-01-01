@@ -468,3 +468,10 @@
   .pp-turns.many .pp-stage .pp-wheel { width: min(100%, calc(100dvh - 438px), 680px); }
   .pp-turns .pp-stage { padding: 4px; }
 }
+
+/* Kelime Avı reveal: seven letters fit on a phone. */
+.lg-reveal.small { flex-wrap: nowrap; }
+@media (max-width: 480px) {
+  .lg-reveal.small { gap: 4px; }
+  .lg-reveal.small .lg-tile { width: min(48px, calc((100vw - 70px) / 7)); font-size: 24px; }
+}

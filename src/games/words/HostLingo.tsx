@@ -76,7 +76,7 @@ export function HostLingo({ c, s }: { c: HostController; s: GameState }) {
         <h1 data-testid="lingo-spotlight">🎤 Sıra: <span className="lt-spotlight-avatar">{player?.avatar}</span> <span>{player?.name ?? 'Oyuncu'}</span></h1>
       </div>
       <div className="lt-spotlight-time">
-        <div><strong>{w.first}</strong><span>harfiyle başlayan<br />5 harfli kelime</span></div>
+        <div><strong>{w.first}</strong><span>harfiyle başlayan<br />{(w.wordLength ?? 5) + ' harfli kelime'}</span></div>
         {w.stage === 'playing' && <WordTimer s={s} />}
       </div>
       {w.stage === 'playing' && <div className="lt-spotlight-bar"><WordBar s={s} /></div>}

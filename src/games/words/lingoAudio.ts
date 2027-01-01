@@ -122,13 +122,13 @@ export function playLingoSequence(options: {
   const gen = generation;
   currentKind = kind;
   const letters = Array.from(turkishUpper(word));
-  const useSpeech = spell && letters.length === 5 && !sound.isMuted() && spelling;
+  const useSpeech = spell && letters.length >= 4 && letters.length <= 7 && !sound.isMuted() && spelling;
   let spoken = 0;
   let tilesDone = false;
   let fullSaid = false;
 
   const sayFull = () => {
-    if (fullSaid || gen !== generation || !tilesDone || spoken < 5) return;
+    if (fullSaid || gen !== generation || !tilesDone || spoken < letters.length) return;
     fullSaid = true;
     speak(word.toLocaleLowerCase('tr-TR'), gen, () => {
       if (gen === generation) {
@@ -154,7 +154,7 @@ export function playLingoSequence(options: {
   later(() => {
     tilesDone = true;
     onDone?.();
-    if (marks.length === 5 && marks.every(m => m === 'green')) sound.lingoFanfare();
+    if (marks.length >= 4 && marks.every(m => m === 'green')) sound.lingoFanfare();
     if (useSpeech) sayFull();
     else currentKind = null;
   }, marks.length * LINGO_TILE_MS, gen);

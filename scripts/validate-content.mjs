@@ -81,7 +81,7 @@ for (const [label, items, minimum, get] of datasets) {
 
 const ids = { Quiz: 'quiz', Draw: 'draw', Emoji: 'emoji', Spy: 'agent', Lingo: 'lingo', Passaparola: 'passaparola' };
 for (const [label, items] of datasets) {
-  check(POOL_TOTALS[ids[label]] === items.length, label + ': POOL_TOTALS does not match JSON length');
+  if (label !== 'Lingo') check(POOL_TOTALS[ids[label]] === items.length, label + ': POOL_TOTALS does not match JSON length');
 }
 console.log('Total: ' + datasets.reduce((sum, d) => sum + d[1].length, 0));
 
@@ -117,6 +117,36 @@ for (const w of lingoWords) {
   check(Array.from(upper).length === 5 && /^[ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ]{5}$/u.test(upper),
     'Lingo invalid word: ' + w.word);
   check(['cocuk', 'aile', 'zor'].includes(w.tag), 'Lingo invalid level: ' + w.word);
+}
+
+// Kelime Avı pools and dictionaries for 4, 6 and 7 letters.
+const TR_LETTERS = /^[ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ]+$/u;
+for (const length of [4, 6, 7]) {
+  const pool = readData('lingo' + length);
+  check(pool.length >= 800, 'Lingo ' + length + ' pool too small: ' + pool.length);
+  const seen = new Set();
+  const letters = new Set();
+  for (const w of pool) {
+    const upper = String(w.word ?? '').normalize('NFC').toLocaleUpperCase('tr-TR');
+    check(upper === w.word, 'Lingo ' + length + ' not upper case: ' + w.word);
+    check(Array.from(upper).length === length && TR_LETTERS.test(upper), 'Lingo ' + length + ' invalid word: ' + w.word);
+    check(['cocuk', 'aile', 'zor'].includes(w.tag), 'Lingo ' + length + ' invalid level: ' + w.word);
+    check(!seen.has(upper), 'Lingo ' + length + ' duplicate: ' + w.word);
+    seen.add(upper);
+    letters.add(Array.from(upper)[0]);
+  }
+  check(!letters.has('Ğ'), 'Lingo ' + length + ' has a word starting with Ğ');
+  check(pool.some(w => w.tag === 'zor') && pool.some(w => w.tag !== 'zor'), 'Lingo ' + length + ' missing difficulty levels');
+  const dict = JSON.parse(fs.readFileSync(path.join(root, 'public', 'data', 'lingo-dict' + length + '.json'), 'utf8'));
+  check(Array.isArray(dict) && dict.length > pool.length, 'Lingo ' + length + ' dictionary invalid');
+  const dictSet = new Set(dict);
+  check(dictSet.size === dict.length, 'Lingo ' + length + ' dictionary duplicates');
+  for (const d of dict) {
+    check(typeof d === 'string' && Array.from(d).length === length && TR_LETTERS.test(d) && d === d.toLocaleUpperCase('tr-TR'),
+      'Lingo ' + length + ' dictionary invalid word: ' + d);
+  }
+  for (const w of pool) check(dictSet.has(w.word), 'Lingo ' + length + ' pool word missing from dictionary: ' + w.word);
+  console.log('Lingo ' + length + ': ' + pool.length + ' words, dictionary ' + dict.length + ', starting letters ' + letters.size + ' (' + [...letters].sort((a, b) => a.localeCompare(b, 'tr')).join(' ') + ')');
 }
 
 check(WHEEL_LETTERS.length === 26, 'Passaparola must have 26 letters');

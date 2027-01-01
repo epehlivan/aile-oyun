@@ -205,3 +205,16 @@
   .lt-scores { max-height: none; gap: 5px; }
   .lt-score { padding: 6px 9px; }
 }
+
+/* Variable word length (4–7 letters): columns and width follow --cols. */
+.lt-row { grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); }
+.lt-board-tv { width: calc(var(--tile) * var(--cols, 5) + clamp(6px, .9dvh, 10px) * (var(--cols, 5) - 1)); }
+.lt-board-phone.lt-cols-6 { width: min(100%, 340px); }
+.lt-board-phone.lt-cols-7 { width: min(100%, 366px); }
+.lt-active .lt-board-phone.lt-cols-6 { width: min(100%, 330px); }
+.lt-active .lt-board-phone.lt-cols-7 { width: min(100%, 366px); }
+.lt-board-phone.lt-cols-7 .lt-row { gap: 4px; }
+.lt-board-phone.lt-cols-7 .lt-tile { font-size: 21px; }
+@media (min-width: 901px) {
+  .lt-board-tv { width: min(100%, calc(var(--tile) * (var(--cols, 5) + 1.1) + 32px)); }
+}

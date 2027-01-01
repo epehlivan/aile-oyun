@@ -4,7 +4,9 @@ import { sound } from '../../lib/sound';
 import type { GameState, HostState, Player, Settings } from '../types';
 import { rankOf, resetPlayer } from '../quiz/engine';
 import { normalize } from '../party/common';
-import { lingoWords, TURKISH_ALPHABET, turkishUpper } from './lingoWords';
+import { lingoPoolFor, lingoStageLengths, lingoUsedKey, TURKISH_ALPHABET, turkishUpper } from './lingoWords';
+import { chooseStartingLetter, feasibleLetters, recordLetter } from './lingoLetters';
+import { loadLingoDictionaries } from './lingoDictionary';
 import { matchesPassa, passaClues, WHEEL_LETTERS } from './passaparolaClues';
 import { defaultWordSettings, LINGO_STEAL_MS, LINGO_STEAL_POINTS, type LingoSteal, type LingoStealAttempt, type LingoElimination, type LingoProgress, type PassaResponse, type TileMark, type WordPublic, type WordSettings } from './types';
 import { matchSpokenPassa } from './speechMatch';
@@ -113,6 +115,7 @@ export function startWords(s: S): S {
     deck = WHEEL_LETTERS.map(() => '');
   }
   const kind = s.gameId === 'lingo' ? 'lingo' : 'passaparola';
+  if (kind === 'lingo') void loadLingoDictionaries();
   const base: S = {
     ...s, players, gameNumber: s.gameNumber + 1, index: 0, total: s.gameId === 'lingo' ? lingoRounds : deck.length,
     deck: [], answers: {}, answered: {}, question: null, reveal: null, participants: [],
@@ -148,21 +151,40 @@ function roundBase(s: S, index: number): S {
   };
 }
 
-function drawLingoWord(s: S): { s: S; word: string } {
+/** Word length for a stage (0-based). Elimination uses the same mapping over players - 1 stages. */
+export function lingoLengthForStage(s: { total: number }, stageIndex: number): number {
+  const lengths = lingoStageLengths(s.total);
+  return lengths[Math.max(0, Math.min(lengths.length - 1, stageIndex))];
+}
+
+function levelPool(s: S, length: number) {
+  const level = wordSettings(s.settings).lingoLevel;
+  const all = lingoPoolFor(length);
+  const pool = all.filter(w => level === 'cocuk' ? w.tag === 'cocuk' : level === 'zor' ? w.tag === 'zor' : w.tag !== 'zor');
+  return pool.length ? pool : all;
+}
+
+function drawLingoWord(s: S, length: number): { s: S; word: string } {
   const sec = s.wordsSecret!;
   const cursor = sec.cursor ?? 0;
-  const level = wordSettings(s.settings).lingoLevel;
-  const pool = lingoWords.filter(w => level === 'cocuk' ? w.tag === 'cocuk' : level === 'zor' ? w.tag === 'zor' : w.tag !== 'zor');
+  const pool = levelPool(s, length);
   const previous = sec.deck.slice(0, cursor);
-  const word = pickUnusedItems('lingo', pool, w => w.word, 1, { exclude: previous }).picked[0].word;
-  markUsed('lingo', [word]);
+  const usedLetters = sec.lingoLetters?.[length] ?? [];
+  const choice = chooseStartingLetter(length, feasibleLetters(pool), usedLetters);
+  const letterPool = choice.letter ? pool.filter(w => Array.from(w.word)[0] === choice.letter) : pool;
+  const word = pickUnusedItems(lingoUsedKey(length), letterPool.length ? letterPool : pool, w => w.word, 1, { exclude: previous }).picked[0].word;
+  markUsed(lingoUsedKey(length), [word]);
+  recordLetter(length, Array.from(word)[0]);
   const deck = [...previous, word];
   return {
     word,
     s: {
       ...s,
       seen: remember(s.seen, ['lingo-' + word]),
-      wordsSecret: { ...sec, deck, cursor: cursor + 1 },
+      wordsSecret: {
+        ...sec, deck, cursor: cursor + 1,
+        lingoLetters: { ...(sec.lingoLetters ?? {}), [length]: choice.cycle },
+      },
     },
   };
 }
@@ -177,7 +199,8 @@ function beginLingoTurn(s: S, index: number): S {
     nextIndex++;
   }
   if (nextIndex >= turn.order.length) return endLingo(s);
-  const drawn = drawLingoWord(s);
+  const length = w.wordLength ?? lingoLengthForStage(s, w.round - 1);
+  const drawn = drawLingoWord(s, length);
   const id = turn.order[nextIndex];
   sound.play('go');
   return timer({
@@ -189,6 +212,7 @@ function beginLingoTurn(s: S, index: number): S {
       stage: 'playing',
       answer: null,
       first: Array.from(drawn.word)[0],
+      wordLength: length,
       closeAt: 0,
       steal: undefined,
       lingo: { ...w.lingo, [id]: { ...emptyLingo(), ...(w.lingo[id]?.stealPoints ? { points: w.lingo[id].stealPoints, stealPoints: w.lingo[id].stealPoints } : {}) } },
@@ -203,6 +227,7 @@ function beginLingo(s: S, index: number): S {
     ...next,
     words: {
       ...emptyPublic('lingo'), round: index + 1, total: s.total,
+      wordLength: lingoLengthForStage(s, index),
       ...(s.words?.elimination ? eliminationFields({ ...s.words.elimination, lastEliminatedId: null, tieBreak: false }) : {}),
       ...(s.words?.soloPractice ? { soloPractice: true } : {}),
       lingo: Object.fromEntries(next.participants.map(id => [id, emptyLingo()])),
@@ -296,11 +321,12 @@ function lingoStealMessage(s: S, event: string, payload: any): S {
   const chars = Array.from(text);
   const answer = s.wordsSecret!.answer;
   let error = '';
-  if (chars.length !== 5 || chars.some(c => !TURKISH_ALPHABET.includes(c))) {
-    error = 'Cevabın 5 harfli bir kelime olmalı.';
+  const length = Array.from(answer).length;
+  if (chars.length !== length || chars.some(c => !TURKISH_ALPHABET.includes(c))) {
+    error = 'Cevabın ' + length + ' harfli bir kelime olmalı.';
   } else if (chars[0] !== w.first) {
     error = w.first + ' harfiyle başlayan bir kelime söyle ya da yaz.';
-  } else if (text !== answer && !isDictionaryWord(text) && !lingoWords.some(x => x.word === text)) {
+  } else if (text !== answer && !isDictionaryWord(text, length) && !lingoPoolFor(length).some(x => x.word === text)) {
     error = '“' + text + '” kelime listesinde yok. Geçerli bir kelime dene.';
   }
   if (error) {
@@ -633,7 +659,7 @@ export function wordsMessage(s: S, event: string, payload: any): S {
     if (!progress || progress.status !== 'playing' || typeof payload.text !== 'string') return s;
     const text = turkishUpper(payload.text.trim());
     const chars = Array.from(text);
-    if (chars.length !== 5 || chars.some(c => !TURKISH_ALPHABET.includes(c)) || chars[0] !== w.first) return s;
+    if (chars.length !== Array.from(sec.answer).length || chars.some(c => !TURKISH_ALPHABET.includes(c)) || chars[0] !== w.first) return s;
     if (payload.attempt !== progress.guesses.length) return s;
     if (progress.guesses.some(g => g.word === text)) return s;
     const marks = evaluateLingo(text, sec.answer);
@@ -734,7 +760,7 @@ export function applyLingoDraft(s: GameState, payload: any): GameState {
   if (payload.seq <= turn.draftSeq) return s;
   const text = turkishUpper(payload.text);
   const chars = Array.from(text);
-  if (chars.length > 5 || chars.some(c => !TURKISH_ALPHABET.includes(c))) return s;
+  if (chars.length > (w.wordLength ?? 5) || chars.some(c => !TURKISH_ALPHABET.includes(c))) return s;
   if (chars.length && chars[0] !== w.first) return s;
   if (text === turn.draft && turn.draftSeq === payload.seq) return s;
   return { ...s, words: { ...w, turn: { ...turn, draft: text, draftSeq: payload.seq } } };

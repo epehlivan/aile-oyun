@@ -6,6 +6,7 @@ import { sound } from '../../lib/sound';
 import { Leaderboard } from '../../components/ui';
 import type { GameState } from '../types';
 import { TURKISH_ALPHABET, turkishUpper } from './lingoWords';
+import { loadLingoDictionaries } from './lingoDictionary';
 import { WordBar, WordTimer } from './HostWords';
 import { LingoAlphabet, LingoBoard, LingoReactions, lingoLetters, turnMessage, useLingoBoardAnimation } from './LingoBoard';
 import { resolveSpokenLingoWord, isDictionaryWord } from './lingoVoiceParser';
@@ -115,6 +116,8 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
   const guesses = progress?.guesses ?? [];
   const count = guesses.length;
   const first = w.first;
+  const wordLength = w.wordLength ?? 5;
+  useEffect(() => { void loadLingoDictionaries(); }, []);
   const [draft, setDraft] = useState<Draft>(() => {
     const saved = w.turn?.draft ?? '';
     return saved ? { text: saved } : emptyDraft();
@@ -169,8 +172,9 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     const pr = sw.lingo[id];
     if (sw.stage !== 'playing' || sw.turn?.playerId !== id || !pr || pr.status !== 'playing') return false;
     if (pendingRef.current && !sw.processed.includes(pendingRef.current)) return false;
-    if (Array.from(word).length !== 5) {
-      setError('Tahminini göndermek için 5 harfi tamamla.');
+    const need = sw.wordLength ?? 5;
+    if (Array.from(word).length !== need) {
+      setError('Tahminini göndermek için ' + need + ' harfi tamamla.');
       return false;
     }
     if (!word.startsWith(sw.first)) {
@@ -253,7 +257,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
       return;
     }
     const heardTexts = [text, ...alternatives].filter(Boolean);
-    const resolved = heardTexts.map(t => ({ t, r: resolveSpokenLingoWord(t, first) }));
+    const resolved = heardTexts.map(t => ({ t, r: resolveSpokenLingoWord(t, first, latest.current.s.words?.wordLength ?? 5) }));
     if (resolved.every(x => x.r.kind === 'empty')) return;
 
     if (resolved.some(x => x.r.kind === 'clear') && resolved[0].r.kind === 'clear') {
@@ -269,8 +273,8 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     const words = resolved.filter(x => x.r.kind === 'word');
     // Prefer a usable word starting with the given letter; among those prefer dictionary words.
     const usable = words.filter(x => x.r.word.startsWith(first));
-    const pick = usable.find(x => isDictionaryWord(x.r.word) && !x.r.snapped)
-      ?? usable.find(x => isDictionaryWord(x.r.word))
+    const pick = usable.find(x => isDictionaryWord(x.r.word, latest.current.s.words?.wordLength ?? 5) && !x.r.snapped)
+      ?? usable.find(x => isDictionaryWord(x.r.word, latest.current.s.words?.wordLength ?? 5))
       ?? usable[0]
       ?? null;
 
@@ -315,7 +319,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     }
     const heardText = resolved[0].r.heard || text;
     setHeard(heardText);
-    setError('“' + heardText + '” anlaşılamadı. ' + first + ' ile başlayan beş harfli kelimeyi tekrar söyle ya da klavyeyle yaz.');
+    setError('“' + heardText + '” anlaşılamadı. ' + first + ' ile başlayan ' + wordLength + ' harfli kelimeyi tekrar söyle ya da klavyeyle yaz.');
   };
 
   const voice = useLingoVoice({ active: w.stage === 'playing', onSpeech });
@@ -365,7 +369,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
 
   const addLetter = (letter: string) => {
     const current = draftRef.current.text || first;
-    if (Array.from(current).length < 5) {
+    if (Array.from(current).length < wordLength) {
       sound.play('click');
       manual(current + letter);
     }
@@ -408,7 +412,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
     const value = clean(raw);
     if (!value) { manual(''); return; }
     const suffix = value.startsWith(first) ? Array.from(value).slice(1).join('') : value;
-    manual(suffix ? first + Array.from(suffix).slice(0, 4).join('') : '');
+    manual(suffix ? first + Array.from(suffix).slice(0, wordLength - 1).join('') : '');
   };
 
   const marks = lingoLetters(s, animation ? animation.shown : Infinity);
@@ -461,7 +465,7 @@ function ActiveLingo({ c, s }: { c: PlayerController; s: GameState }) {
         aria-label="Kelime Avı kelimesi" lang="tr" autoComplete="off" autoCorrect="off"
         autoCapitalize="characters" spellCheck={false} enterKeyHint="send"
         disabled={waiting} />
-      <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(draft.text).length !== 5}>
+      <button type="submit" className="btn btn-primary" disabled={waiting || Array.from(draft.text).length !== wordLength}>
         <Send size={17} /> Gönder
       </button>
     </form>

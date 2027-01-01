@@ -1,4 +1,6 @@
 import { getCachedGameData, isDataGame } from '../lib/dataLoader';
+import { lingoWords } from './words/lingoWords';
+import { lingoLengthPools } from './words/lingoPools';
 import { getUsedIds, type PoolStats } from '../lib/usedPool';
 
 export const POOL_TOTALS: Record<string, number> = {
@@ -6,7 +8,7 @@ export const POOL_TOTALS: Record<string, number> = {
   draw: 2000,
   emoji: 2000,
   agent: 2000,
-  lingo: 2000,
+  lingo: 4725,
   passaparola: 2000,
   halk: 504,
 };
@@ -30,6 +32,17 @@ const idCache = new Map<string, Set<string>>();
 
 export function getGamePoolStats(gameId: string): PoolStats {
   const usedIds = getUsedIds(gameId);
+  if (gameId === 'lingo' && getCachedGameData('lingo')) {
+    let used = 0;
+    let total = 0;
+    for (const [length, pool] of [[5, lingoWords], [4, lingoLengthPools[4]], [6, lingoLengthPools[6]], [7, lingoLengthPools[7]]] as const) {
+      const ids = new Set(pool.map(item => item.word));
+      const lengthUsed = getUsedIds(length === 5 ? 'lingo' : 'lingo' + length);
+      total += ids.size;
+      for (const id of lengthUsed) if (ids.has(id)) used++;
+    }
+    return { total, used, remaining: total - used };
+  }
   if (isDataGame(gameId) && gamePools[gameId]) {
     const data = getCachedGameData(gameId);
     if (data) {

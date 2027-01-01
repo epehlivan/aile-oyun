@@ -33,7 +33,7 @@ export function LingoReveal({ s, host = false, small = false }: { s: GameState; 
     let active = true;
     const timers: number[] = [];
     setShown(0);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < Math.max(1, Array.from(word).length); i++) {
       timers.push(window.setTimeout(() => { if (active) setShown(i + 1); }, i * LINGO_TILE_MS));
     }
     if (host) {
@@ -90,7 +90,8 @@ export function useLingoGuessAnimation(s: GameState, options: {
       (timers.current.get(id) ?? []).forEach(t => window.clearTimeout(t));
       const list: number[] = [];
       setAnimation(a => ({ ...a, [id]: { row, shown: 0 } }));
-      for (let i = 0; i < 5; i++) {
+      const cols = w.wordLength ?? 5;
+      for (let i = 0; i < cols; i++) {
         list.push(window.setTimeout(() => {
           setAnimation(a => ({ ...a, [id]: { row, shown: i + 1 } }));
         }, i * LINGO_TILE_MS));
@@ -102,7 +103,7 @@ export function useLingoGuessAnimation(s: GameState, options: {
           return next;
         });
         timers.current.delete(id);
-      }, 5 * LINGO_TILE_MS + 200));
+      }, cols * LINGO_TILE_MS + 200));
       timers.current.set(id, list);
     }
 

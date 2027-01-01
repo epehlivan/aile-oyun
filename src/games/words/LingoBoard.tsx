@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../types';
 import type { PlayerController } from '../../lib/player';
@@ -37,6 +38,7 @@ export function useLingoBoardAnimation(s: GameState, audio: 'host' | 'player' | 
   const id = w.turn?.playerId ?? '';
   const guesses = w.lingo[id]?.guesses ?? [];
   const count = guesses.length;
+  const cols = w.wordLength ?? 5;
   const key = s.roundId + ':' + id;
   const previous = useRef({ key, count });
   const [anim, setAnim] = useState<{ key: string; row: number; shown: number } | null>(null);
@@ -59,10 +61,10 @@ export function useLingoBoardAnimation(s: GameState, audio: 'host' | 'player' | 
     const guess = latest.current.guesses[row];
     setAnim({ key, row, shown: 0 });
     timers.current = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < cols; i++) {
       timers.current.push(window.setTimeout(() => setAnim({ key, row, shown: i + 1 }), i * LINGO_TILE_MS + 60));
     }
-    timers.current.push(window.setTimeout(() => setAnim(null), 5 * LINGO_TILE_MS + 300));
+    timers.current.push(window.setTimeout(() => setAnim(null), cols * LINGO_TILE_MS + 300));
     if (latest.current.audio !== 'none' && guess) {
       playLingoSequence({
         word: guess.word ?? '',
@@ -97,17 +99,18 @@ export function LingoBoard({ s, draft, animation, size = 'phone' }: {
   const guesses = w.lingo[id]?.guesses ?? [];
   const live = draft ?? w.turn?.draft ?? '';
   const stolen = w.steal?.winnerId && w.answer ? w.answer : null;
+  const cols = w.wordLength ?? (w.answer ? Array.from(w.answer).length : 5);
   const extra = !!stolen && guesses.length >= 5;
-  return <div className={'lt-board lt-board-' + size + (extra ? ' ls-extra' : '')} aria-label="Kelime Avı tahmin tablosu" data-testid="lingo-board">
+  return <div className={'lt-board lt-board-' + size + (extra ? ' ls-extra' : '') + ' lt-cols-' + cols} style={{ '--cols': cols } as CSSProperties} aria-label="Kelime Avı tahmin tablosu" data-testid="lingo-board">
     {Array.from({ length: extra ? 6 : 5 }, (_, row) => {
       const stolenRow = !!stolen && row === guesses.length;
       const guess: LingoGuess | undefined = stolenRow
-        ? { word: stolen!, marks: ['green', 'green', 'green', 'green', 'green'] }
+        ? { word: stolen!, marks: Array.from({ length: Array.from(stolen!).length }, () => 'green' as const) }
         : guesses[row];
       const current = row === guesses.length && w.stage === 'playing';
       const chars = guess ? Array.from(guess.word ?? '') : current ? Array.from(live || w.first) : [];
       return <div className={'lt-row' + (current ? ' current' : '') + (stolenRow ? ' ls-stolen-row' : '')} key={s.roundId + ':' + row} data-row={row}>
-        {Array.from({ length: 5 }, (_, col) => {
+        {Array.from({ length: cols }, (_, col) => {
           const ch = chars[col] ?? '';
           const hiddenColor = !!guess && !!animation && animation.row === row && col >= animation.shown;
           const mark = guess && !hiddenColor ? guess.marks[col] : undefined;
